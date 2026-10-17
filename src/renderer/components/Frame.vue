@@ -47,36 +47,56 @@
       <IconGear />
     </button>
 
-    <button class="cg-button" title="Show/Hide Leaderboard" @click="leaderboardVisible = true">
+    <button
+      v-if="isVisible('leaderboard')"
+      class="cg-button"
+      title="Show/Hide Leaderboard"
+      :style="{ order: orderOf('leaderboard') }"
+      @click="leaderboardVisible = true"
+    >
       <IconLeaderboard />
     </button>
 
     <button
+      v-if="isVisible('scoreboard')"
       class="cg-button"
       title="Show/Hide Scoreboard"
+      :style="{ order: orderOf('scoreboard') }"
       :hidden="gameState === 'none'"
-      @click="()=>{
-        let newState = !widgetVisibility.scoreboardAndGgInterfaceVisible
-        widgetVisibility.scoreboardAndGgInterfaceVisible = newState; 
-        widgetVisibility.timerVisible = newState;}"
+      @click="widgetVisibility.scoreboardAndGgInterfaceVisible = !widgetVisibility.scoreboardAndGgInterfaceVisible"
     >
       <IconScoreboardVisible v-if="widgetVisibility.scoreboardAndGgInterfaceVisible" />
       <IconScoreboardHidden v-else />
     </button>
-    
+
     <button
+      v-if="isVisible('timer')"
       class="cg-button"
-      title="Randomplonk for Streamer"
+      title="Show/Hide Timer"
+      :style="{ order: orderOf('timer') }"
       :hidden="gameState === 'none'"
-      @click="onStreamerRandomplonk"
+      @click="widgetVisibility.timerVisible = !widgetVisibility.timerVisible"
     >
-      <IconDice v-if="widgetVisibility.scoreboardAndGgInterfaceVisible" />
-      <IconDice v-else />
+      <IconTimerVisible v-if="widgetVisibility.timerVisible" />
+      <IconTimerHidden v-else />
     </button>
 
     <button
+      v-if="isVisible('randomplonk')"
+      class="cg-button"
+      title="Randomplonk for Streamer"
+      :style="{ order: orderOf('randomplonk') }"
+      :hidden="gameState === 'none'"
+      @click="onStreamerRandomplonk"
+    >
+      <IconDice />
+    </button>
+
+    <button
+      v-if="isVisible('center')"
       class="cg-button"
       title="Center view"
+      :style="{ order: orderOf('center') }"
       :hidden="!satelliteMode.value.enabled || gameState !== 'in-round'"
       @click="onClickCenterSatelliteView"
     >
@@ -84,17 +104,21 @@
     </button>
 
     <button
+      v-if="isVisible('spin')"
       class="cg-button"
       title="Spin 360° Left"
+      :style="{ order: orderOf('spin') }"
       :hidden="gameState !== 'in-round'"
       @click="onSpinLeft360"
     >
       <IconRotateRight />
     </button>
-    
+
     <button
+      v-if="isVisible('unblink')"
       class="cg-button"
       title="unblink"
+      :style="{ order: orderOf('unblink') }"
       :hidden="!blinkMode.value.enabled || gameState !== 'in-round'"
       @click="onClickUnblink"
     >
@@ -142,13 +166,14 @@ import IconDice from '@/assets/icons/dice.svg'
 import IconRotateRight from '@/assets/icons/rotate-right.svg'
 import IconGear from '@/assets/icons/gear.svg'
 import IconLeaderboard from '@/assets/icons/leaderboard.svg'
-//import IconTimerVisible from '@/assets/icons/timer_visible.svg'
-//import IconTimerHidden from '@/assets/icons/timer_hidden.svg'
+import IconTimerVisible from '@/assets/icons/timer_visible.svg'
+import IconTimerHidden from '@/assets/icons/timer_hidden.svg'
 import IconScoreboardVisible from '@/assets/icons/scoreboard_visible.svg'
 import IconScoreboardHidden from '@/assets/icons/scoreboard_hidden.svg'
 import IconStartFlag from '@/assets/icons/start_flag.svg'
 import IconEyeShut from '@/assets/icons/eye_shut.svg'
 import { rendererApi } from '../rendererApi'
+import { useMenuButtons } from '../useMenuButtons'
 import { progressiveZoomLevel } from '../progressiveZoomVisual'
 import { installFaceNorthShortcut } from '../faceNorthShortcut'
 import type PostProcessingController from '../mods/extenssr/post_processing_controller'
@@ -158,6 +183,8 @@ const { chatguessrApi } = window
 // defineOptions({
 //   inheritAttrs: false
 // })
+
+const { isVisible, orderOf } = useMenuButtons()
 
 const scoreboard = shallowRef<InstanceType<typeof Scoreboard> | null>(null)
 const settingsVisible = shallowRef(false)

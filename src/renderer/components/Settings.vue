@@ -193,6 +193,33 @@
 
 
 
+      <hr />
+      <h2>Overlay buttons <small>(shown on the right side)</small></h2>
+      <div class="ml-05">
+        <div v-for="(button, index) in menuButtons" :key="button.id" class="menu-button-row">
+          <label class="menu-button-row__label">
+            <input v-model="button.visible" type="checkbox" />
+            {{ menuButtonLabels[button.id] }}
+          </label>
+          <button
+            class="menu-button-row__move"
+            title="Move up"
+            :disabled="index === 0"
+            @click="moveMenuButton(index, -1)"
+          >
+            ▲
+          </button>
+          <button
+            class="menu-button-row__move"
+            title="Move down"
+            :disabled="index === menuButtons.length - 1"
+            @click="moveMenuButton(index, 1)"
+          >
+            ▼
+          </button>
+        </div>
+      </div>
+
       <div class="flex items-center flex-col gap-05 mt-1">
         <small>ChatGuessr version {{ currentVerion }}</small>
       </div>
@@ -529,6 +556,7 @@ import Userscripts from './Userscripts.vue'
 import LocalVoiceSettings from './LocalVoiceSettings.vue'
 import SpeechSettings from './SpeechSettings.vue'
 import IconTwitch from '@/assets/icons/twitch.svg'
+import { MENU_BUTTONS, useMenuButtons } from '../useMenuButtons'
 
 const { chatguessrApi } = window
 const { copy, copied } = useClipboard()
@@ -542,6 +570,8 @@ const currentTab = shallowRef(
   twitchConnectionState.state === 'disconnected' ? 'twitch-connect' : 'game-settings'
 )
 const experimentalOpen = shallowRef(false)
+const { buttons: menuButtons, move: moveMenuButton } = useMenuButtons()
+const menuButtonLabels = Object.fromEntries(MENU_BUTTONS.map((b) => [b.id, b.label]))
 const tabs = [
   { name: 'game-settings', value: 'Game settings' },
   { name: 'mode-settings', value: 'Mode settings' },
@@ -652,6 +682,31 @@ const resetModeSettings = () => {
 </script>
 
 <style scoped>
+.menu-button-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0;
+}
+.menu-button-row__label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+}
+.menu-button-row__move {
+  width: 1.8rem;
+  padding: 0.1rem 0;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.menu-button-row__move:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
 textarea {
   min-height: 85px;
 }
