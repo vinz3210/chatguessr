@@ -7,6 +7,7 @@ import './mods/extenssrPostProcessing'
 import './mods/noCarNoCompass'
 import './mods/extenssrMenuItemsPlugin'
 import './mods/nmnzTab'
+import { updateDraggableRoundsStatus } from './draggableRoundsStatus'
 
 // MAIN FRAME
 const wrapper = document.createElement('div')
@@ -93,6 +94,14 @@ function getModsControlsTarget() {
     return { target: mapDetailPageMain }
   }
 
+  // Redesigned map page: CSS-module class names are hashed (`_desktopBar_xpqog_6`),
+  // and the play bar's parent is a column flex as wide as the bar, so placing the
+  // panel right after the bar centers it underneath.
+  const desktopBar = queryOutsidePanel('[class*="_desktopBar_"]')
+  if (desktopBar?.parentElement) {
+    return { target: desktopBar.parentElement, after: desktopBar }
+  }
+
   for (const selector of mapPageTargetSelectors) {
     const target = queryOutsidePanel(selector)
     if (target) return { target }
@@ -158,7 +167,9 @@ const appendModsControlsComponent = () => {
 
 function updateRoundStatusTitle() {
   const panel = document.querySelector('[data-qa="rounds-status"]')
-  const title = panel?.querySelector<HTMLElement>('[class^="rounds-status_mapTitle__"]')
+  const title = panel?.querySelector<HTMLElement>(
+    ':scope > [class^="rounds-status_mapTitle__"], :scope > [class*="_mapTitle_"]'
+  )
   if (!title) return
 
   const round = panel?.querySelector('[data-qa="current-round-number"]')?.textContent?.trim()
@@ -186,6 +197,7 @@ const scheduleModsControlsPlacement = () => {
     try {
       appendModsControlsComponent()
       updateRoundStatusTitle()
+      updateDraggableRoundsStatus()
     } catch (err) {
       // A placement failure must never escape into the observer callback and
       // repeat on every mutation.
