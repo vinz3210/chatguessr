@@ -58,16 +58,19 @@
 }
 
 /* The map title is absolutely positioned, so the panel needs its own width
-   when the rounds body (which normally determines that width) is hidden. */
-[class^='rounds-status_panel__'] {
+   when the rounds body (which normally determines that width) is hidden.
+   Matched via data-qa plus both the old (`rounds-status_mapTitle__`) and the
+   hashed CSS-module (`_mapTitle_1k3bp_56`) class names. */
+[data-qa='rounds-status'] {
   width: min(26rem, calc(100vw - 2rem));
 }
 
-[class^='rounds-status_panel__'] [class^='rounds-status_mapTitle__'] {
+[data-qa='rounds-status'] > :is([class^='rounds-status_mapTitle__'], [class*='_mapTitle_']) {
   border-bottom: none;
 }
 
-[class^='rounds-status_panel__'] [class^='rounds-status_mapTitle__'][data-cg-rounds]::after {
+[data-qa='rounds-status']
+  > :is([class^='rounds-status_mapTitle__'], [class*='_mapTitle_'])[data-cg-rounds]::after {
   content: attr(data-cg-rounds);
   position: absolute;
   top: 50%;
@@ -79,13 +82,14 @@
   white-space: nowrap;
 }
 
-[class^='rounds-status_panel__'] [class^='rounds-status_mapTitle__'][data-cg-rounds]
+[data-qa='rounds-status']
+  > :is([class^='rounds-status_mapTitle__'], [class*='_mapTitle_'])[data-cg-rounds]
   [data-qa='rounds-status-map-name'] {
   right: 8rem;
   text-align: left;
 }
 
-[class^='rounds-status_panel__'] [class^='rounds-status_body__'] {
+[data-qa='rounds-status'] > :is([class^='rounds-status_body__'], [class*='_body_']) {
   display: none !important;
 }
 

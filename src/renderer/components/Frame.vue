@@ -42,7 +42,7 @@
     />
   </div>
 
-  <div :class="['cg-menu', { 'peephole-active': peepholeVisible }]">
+  <div :class="['cg-menu', { 'peephole-active': peepholeVisible, 'outside-game': gameState === 'none' }]">
     <button
       v-if="autoCgSettings.autoCgEnabled"
       class="cg-button cg-autocg-button"
@@ -1303,6 +1303,13 @@ function useSocketConnectionState() {
 
 .cg-menu.peephole-active {
   z-index: 21;
+}
+
+/* GeoGuessr's redesigned menu pages layer their own chrome above z-index 1,
+   which buried the settings gear. Nothing of ours overlaps it outside a game,
+   so lift it just below the modals (z-index 99). */
+.cg-menu.outside-game {
+  z-index: 98;
 }
 
 .cg-button {
