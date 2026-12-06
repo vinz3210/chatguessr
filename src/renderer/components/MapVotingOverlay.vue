@@ -1,6 +1,6 @@
 <template>
   <transition name="cg-map-vote">
-    <div v-if="state" class="cg-map-vote" :class="{ closed: state.phase === 'closed' }">
+    <div v-if="state" ref="panel" class="cg-map-vote" :class="{ closed: state.phase === 'closed' }">
       <div class="cg-map-vote__header">
         <span v-if="state.phase === 'open'">Map vote</span>
         <span v-else>Next map</span>
@@ -39,11 +39,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { createDraggable } from '../draggable'
 
 const { chatguessrApi } = window
 
 const state = shallowRef<MapVotingState | null>(null)
+const panel = shallowRef<HTMLElement | null>(null)
+
+// Same as the map-title panel: drag anywhere, position saved, double-click resets.
+const draggable = createDraggable('cg_map_vote__offset')
+watch(panel, (element) => element && draggable.attach(element))
 const now = shallowRef(Date.now())
 
 // Twitch global emote ids, for showing the emote itself next to its number.
@@ -92,7 +98,6 @@ onMounted(async () => {
   color: #fff;
   font-size: 0.72rem;
   line-height: 1.2;
-  pointer-events: none;
 }
 
 .cg-map-vote__header {
