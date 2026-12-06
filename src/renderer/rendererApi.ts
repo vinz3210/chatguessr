@@ -518,7 +518,10 @@ async function hijackMap() {
 
 export const rendererApi = {
   placeStreamerGuess(position: LatLng) {
-    const canvas = document.querySelector<HTMLElement>('[class*="guess-map_canvas__"]')
+    // GeoGuessr's class names are hashed now (`_canvas_1ck0r_34`); the data-qa is stable.
+    const canvas = document.querySelector<HTMLElement>(
+      '[data-qa="guess-map-canvas"], [class*="guess-map_canvas__"]'
+    )
     if (!canvas) return false
     const guessMap = findGuessMap(canvas, capturedMaps)
     if (!guessMap) return false
