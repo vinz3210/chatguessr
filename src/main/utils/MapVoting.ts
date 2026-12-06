@@ -16,13 +16,31 @@ export function parseAutoCgMaps(value: unknown): AutoCgMap[] {
   return value.filter((entry): entry is AutoCgMap => {
     if (!entry || typeof entry !== 'object') return false
     const map = entry as Partial<AutoCgMap>
-    if (typeof map.name !== 'string' || typeof map.URL !== 'string') return false
+    if (typeof map.name !== 'string' || !map.name.trim() || typeof map.URL !== 'string') return false
     if (!/^[a-f\d]{24}$/.test(map.URL) || ids.has(map.URL)) return false
     if (typeof map.weight !== 'number' || !Number.isFinite(map.weight) || map.weight <= 0)
       return false
     ids.add(map.URL)
     return true
   })
+}
+
+export type MapListMode = 'merge' | 'app'
+export type AppMapList = { maps: unknown; mode: MapListMode }
+
+/**
+ * The pool chat votes from. `remote` is the server list (null when it couldn't be
+ * loaded), which falls back to the bundled maps. In 'app' mode only the app list
+ * is used; in 'merge' mode both lists are combined as a set by map id, and the
+ * app's entry wins when a map is in both. An empty app list never empties the
+ * pool: voting then uses the server or bundled list.
+ */
+export function buildMapPool(appMaps: unknown, remote: AutoCgMap[] | null, mode: MapListMode) {
+  const app = parseAutoCgMaps(appMaps)
+  const base = remote?.length ? remote : fallbackMaps
+  if (mode === 'app' && app.length) return app
+  const seen = new Set(app.map((map) => map.URL))
+  return [...app, ...base.filter((map) => !seen.has(map.URL))]
 }
 
 export function sampleAutoCgMaps(maps: AutoCgMap[], random = Math.random): Candidate[] {
@@ -75,7 +93,8 @@ export default class MapVoting {
 
   constructor(
     private announce: (message: string) => Promise<unknown>,
-    private onState: (state: MapVotingState | null) => void = () => {}
+    private onState: (state: MapVotingState | null) => void = () => {},
+    private appMapList: () => AppMapList = () => ({ maps: [], mode: 'merge' })
   ) {}
 
   private counts() {
@@ -112,20 +131,21 @@ export default class MapVoting {
   async start() {
     this.cancel()
     const revision = this.revision
-    let maps = fallbackMaps
-    try {
-      const response = await fetch('https://vinz3210.gg/automaplist.json', {
-        signal: AbortSignal.timeout(5000)
-      })
-      if (response.ok) {
-        const parsed = parseAutoCgMaps(await response.json())
-        if (parsed.length) maps = parsed
+    const { maps: appMaps, mode } = this.appMapList()
+    let remote: AutoCgMap[] | null = null
+    // The server list is only needed when merging, or when the app list is empty.
+    if (mode === 'merge' || !parseAutoCgMaps(appMaps).length) {
+      try {
+        const response = await fetch('https://vinz3210.gg/automaplist.json', {
+          signal: AbortSignal.timeout(5000)
+        })
+        if (response.ok) remote = parseAutoCgMaps(await response.json())
+      } catch {
+        // Offline: the bundled pool from the original automation branch stands in.
       }
-    } catch {
-      // Offline mode uses the bundled pool from the original automation branch.
     }
     if (revision !== this.revision) return
-    this.candidates = sampleAutoCgMaps(maps)
+    this.candidates = sampleAutoCgMaps(buildMapPool(appMaps, remote, mode))
     this.active = true
     this.endsAt = Date.now() + VOTING_MS
     this.timeout = setTimeout(() => void this.finish().catch(console.error), VOTING_MS)

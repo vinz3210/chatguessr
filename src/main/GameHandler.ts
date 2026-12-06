@@ -48,7 +48,8 @@ export default class GameHandler {
     (state) => {
       this.#mapVotingState = state
       if (!this.#win.isDestroyed()) this.#win.webContents.send('map-voting-state', state)
-    }
+    },
+    () => ({ maps: settings.autoCgMapList, mode: settings.autoCgMapListMode })
   )
   #autoCgVotingGame: string | undefined
 

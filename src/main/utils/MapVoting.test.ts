@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MapVoting, {
+  buildMapPool,
   matchVote,
   parseAutoCgMaps,
   sampleAutoCgMaps,
@@ -120,5 +121,37 @@ describe('AutoCG map voting', () => {
     expect(states.at(-1)).toMatchObject({ phase: 'closed', winner: 0 })
     await voting.takeNextMap()
     expect(states.at(-1)).toBeNull()
+  })
+
+  it('builds the pool from the app list, merged with the server list as a set', () => {
+    const own = { name: 'Mine', URL: 'aaaaaaaaaaaaaaaaaaaaaaaa', weight: 10 }
+    const override = { ...maps[0], name: 'First (app)', weight: 1 }
+    const urls = (pool: AutoCgMap[]) => pool.map((map) => map.URL)
+
+    // merge: app entries first, server maps only once, the app's version wins
+    const merged = buildMapPool([own, override], maps, 'merge')
+    expect(urls(merged)).toEqual([own.URL, maps[0].URL, maps[1].URL, maps[2].URL])
+    expect(merged[1].name).toBe('First (app)')
+
+    // app only
+    expect(urls(buildMapPool([own], maps, 'app'))).toEqual([own.URL])
+    // invalid app entries are dropped, and an empty app list falls back
+    expect(urls(buildMapPool([{ name: 'x', URL: 'bad', weight: 1 }], maps, 'app'))).toEqual(
+      urls(maps)
+    )
+    // server list unavailable: merge with the bundled maps
+    expect(buildMapPool([own], null, 'merge').length).toBeGreaterThan(1)
+  })
+
+  it('skips the server list in app-only mode', async () => {
+    const own = { name: 'Mine', URL: 'aaaaaaaaaaaaaaaaaaaaaaaa', weight: 10 }
+    const voting = new MapVoting(
+      async () => {},
+      () => {},
+      () => ({ maps: [own], mode: 'app' })
+    )
+    await voting.start()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(await voting.takeNextMap()).toEqual({ id: own.URL, nmpz: false })
   })
 })

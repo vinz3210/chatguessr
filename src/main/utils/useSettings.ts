@@ -87,6 +87,10 @@ const defaultSettings = {
   autoCgEnabled: false,
   autoCgResultsSeconds: 5,
   autoCgMapVoting: false,
+  /** Maps the streamer added in the app, for AutoCG map voting. */
+  autoCgMapList: [] as { name: string; URL: string; weight: number; NMPZ?: boolean }[],
+  /** 'merge': app list plus vinz3210.gg/automaplist.json, without duplicates. 'app': app list only. */
+  autoCgMapListMode: 'merge' as 'merge' | 'app',
   aiDescriptionMode: false,
   // The OpenRouter API key is kept out of here on purpose: settings are readable from the page.
   aiDescriptionModel: 'google/gemini-3.8-flash',

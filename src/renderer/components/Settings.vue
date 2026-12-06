@@ -24,6 +24,67 @@
           Let chat vote for the next map
           <input v-model="settings.autoCgMapVoting" type="checkbox" />
         </label>
+        <template v-if="settings.autoCgMapVoting">
+          <label class="form__group">
+            Maps to vote from
+            <select v-model="settings.autoCgMapListMode">
+              <option value="merge">This list + server list</option>
+              <option value="app">Only this list</option>
+            </select>
+          </label>
+          <table v-if="settings.autoCgMapList.length" class="auto-cg-maps">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Map link or ID</th>
+                <th>Weight</th>
+                <th>NMPZ</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(map, index) in settings.autoCgMapList" :key="index">
+                <td><input v-model.trim="map.name" type="text" placeholder="Map name" /></td>
+                <td>
+                  <input
+                    v-model.trim="map.URL"
+                    type="text"
+                    placeholder="geoguessr.com/maps/…"
+                    :class="{ invalid: !isMapId(map.URL) }"
+                    :title="isMapId(map.URL) ? '' : 'Needs the 24-character map ID; this map is skipped until then'"
+                    @change="map.URL = toMapId(map.URL)"
+                  />
+                </td>
+                <td>
+                  <input
+                    v-model.number="map.weight"
+                    type="number"
+                    min="1"
+                    @change="map.weight = Math.max(1, Math.round(Number(map.weight) || 1))"
+                  />
+                </td>
+                <td><input v-model="map.NMPZ" type="checkbox" /></td>
+                <td>
+                  <button class="btn bg-danger" title="Remove" @click="settings.autoCgMapList.splice(index, 1)">
+                    ✕
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <button
+            class="btn bg-primary"
+            @click="settings.autoCgMapList.push({ name: '', URL: '', weight: 10, NMPZ: false })"
+          >
+            Add map
+          </button>
+          <p>
+            Weight makes a map more likely to be offered. Duplicates are merged; this list wins.
+            <template v-if="settings.autoCgMapListMode === 'app'">
+              If this list is empty, the server list is used.
+            </template>
+          </p>
+        </template>
         <p>Voting starts in round 3. With voting off, AutoCG replays the same map.</p>
         <p>Use the AutoCG button to pause or resume. Round length comes from the CG timer settings.</p>
       </ModeCard>
@@ -673,6 +734,15 @@ const resetModeSettings = () => {
   settings.modifierMinusPointsIfWrongCountry = 0
 }
 
+const MAP_ID = /[a-f\d]{24}/i
+function isMapId(value: string) {
+  return /^[a-f\d]{24}$/.test(value)
+}
+/** Accepts a full map link (geoguessr.com/maps/<id>, any locale) or a bare ID. */
+function toMapId(value: string) {
+  return value.match(MAP_ID)?.[0].toLowerCase() ?? value
+}
+
 function normalizeAutoCgResultsSeconds() {
   const seconds = Number(settings.autoCgResultsSeconds)
   settings.autoCgResultsSeconds = Number.isFinite(seconds)
@@ -685,6 +755,29 @@ function normalizeAutoCgResultsSeconds() {
 <style scoped>
 .auto-cg-card {
   margin-bottom: 1rem;
+}
+
+.auto-cg-maps {
+  width: 100%;
+  margin: 0.5rem 0;
+  border-collapse: collapse;
+}
+.auto-cg-maps th {
+  text-align: left;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.auto-cg-maps td {
+  padding: 0.15rem 0.25rem;
+}
+.auto-cg-maps input[type='text'] {
+  width: 100%;
+}
+.auto-cg-maps input[type='number'] {
+  width: 4.5rem;
+}
+.auto-cg-maps input.invalid {
+  outline: 1px solid #e04b4b;
 }
 
 textarea {

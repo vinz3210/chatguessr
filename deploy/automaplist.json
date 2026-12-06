@@ -1,0 +1,6 @@
+[
+  { "name": "A Community World", "URL": "62a44b22040f04bd36e8a914", "weight": 100, "NMPZ": true },
+  { "name": "A Chatguessr World", "URL": "659feab6c661e2774c442516", "weight": 50 },
+  { "name": "A Rural Chatguessr World", "URL": "662ba4ccc707d4140e8139e2", "weight": 20 },
+  { "name": "An Urban Chatguessr World", "URL": "662e8567981ce4c287038347", "weight": 20 }
+]
