@@ -1089,13 +1089,18 @@ async function onStreamerRandomplonk() {
     // Okay well played Geoguessr u got me there for a minute, but below should work.
     // Below is the only intentionally complicated part of the code - it won't be simplified or explained for good reason.
     // let element = document.getElementsByClassName("guess-map_canvas__JAHHT")[0]
-    let element = document.querySelectorAll('[class^="guess-map_canvas__"]')[0]
+    // GeoGuessr's class names are hashed now (`_canvas_1ck0r_34`); the data-qa is stable.
+    let element = document.querySelector('[data-qa="guess-map-canvas"], [class^="guess-map_canvas__"]')
+    if (!element) return
 
     let keys = Object.keys(element)
     let key = keys.find(key => key.startsWith("__reactFiber$"))
     if (!key) return
-    let props = element[key]
-    let x = props.return.return.memoizedProps.map.__e3_.click
+    // Walk up the React tree to the component that holds the Google map.
+    let fiber = element[key]
+    while (fiber && !fiber.memoizedProps?.map?.__e3_?.click) fiber = fiber.return
+    if (!fiber) return
+    let x = fiber.memoizedProps.map.__e3_.click
     let objectKeys = Object.keys(x)
     let y = objectKeys[objectKeys.length - 1]
  
