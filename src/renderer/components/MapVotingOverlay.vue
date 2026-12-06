@@ -35,7 +35,7 @@
       </ol>
 
       <div v-if="state.phase === 'open'" class="cg-map-vote__hint">
-        Type the emote, the number, or !vote 1/2/3
+        Type the emote or number
       </div>
     </div>
   </transition>
@@ -52,7 +52,7 @@ const now = shallowRef(Date.now())
 // Twitch global emote ids, for showing the emote itself next to its number.
 const emoteIds: Record<string, string> = { Kappa: '25', PogChamp: '305954156', CoolCat: '58127' }
 const emoteUrl = (emote: string) =>
-  `https://static-cdn.jtvnw.net/emoticons/v2/${emoteIds[emote]}/default/dark/2.0`
+  `https://static-cdn.jtvnw.net/emoticons/v2/${emoteIds[emote]}/default/dark/1.0`
 
 const totalVotes = computed(
   () => state.value?.candidates.reduce((sum, candidate) => sum + candidate.votes, 0) ?? 0
@@ -84,25 +84,24 @@ onMounted(async () => {
 <style scoped>
 .cg-map-vote {
   position: fixed;
-  left: 50%;
-  bottom: 9rem;
-  transform: translateX(-50%);
+  left: 0.75rem;
+  bottom: 0.75rem;
   z-index: 30;
-  width: min(26rem, calc(100vw - 2rem));
-  padding: 0.75rem;
-  border-radius: 0.75rem;
-  background: rgba(16, 16, 40, 0.88);
+  width: 14rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.5rem;
+  background: rgba(16, 16, 40, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.4);
   color: #fff;
-  font-size: 0.9rem;
+  font-size: 0.72rem;
+  line-height: 1.2;
   pointer-events: none;
 }
 
 .cg-map-vote__header {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.3rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -116,7 +115,7 @@ onMounted(async () => {
 .cg-map-vote__list {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.2rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -126,9 +125,9 @@ onMounted(async () => {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.35rem 0.6rem;
-  border-radius: 0.5rem;
+  gap: 0.35rem;
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.3rem;
   background: rgba(255, 255, 255, 0.06);
   overflow: hidden;
   transition: opacity 0.3s;
@@ -142,7 +141,7 @@ onMounted(async () => {
 }
 
 .cg-map-vote__row.winner {
-  outline: 2px solid #59f3b3;
+  outline: 1px solid #59f3b3;
 }
 .cg-map-vote__row.loser {
   opacity: 0.45;
@@ -157,12 +156,12 @@ onMounted(async () => {
 .cg-map-vote__key {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
-  min-width: 3.2rem;
+  gap: 0.2rem;
+  min-width: 2rem;
 }
 .cg-map-vote__key img {
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1rem;
+  height: 1rem;
 }
 
 .cg-map-vote__name {
@@ -178,10 +177,9 @@ onMounted(async () => {
 }
 
 .cg-map-vote__hint {
-  margin-top: 0.5rem;
-  font-size: 0.75rem;
+  margin-top: 0.25rem;
+  font-size: 0.62rem;
   opacity: 0.7;
-  text-align: center;
 }
 
 .cg-map-vote-enter-active,
@@ -193,6 +191,6 @@ onMounted(async () => {
 .cg-map-vote-enter-from,
 .cg-map-vote-leave-to {
   opacity: 0;
-  transform: translateX(-50%) translateY(1rem);
+  transform: translateY(0.5rem);
 }
 </style>
