@@ -450,3 +450,13 @@ type GmXhrEvent =
   | { type: 'error'; error: string }
   | { type: 'timeout' }
   | { type: 'abort' }
+
+/** Live AutoCG map vote, sent to the overlay. `null` when no vote is running or shown. */
+interface MapVotingState {
+  phase: 'open' | 'closed'
+  /** Epoch ms when voting closes (only meaningful while open). */
+  endsAt: number
+  candidates: { number: number; name: string; emote: string; votes: number }[]
+  /** Index into `candidates` once closed. */
+  winner: number | null
+}

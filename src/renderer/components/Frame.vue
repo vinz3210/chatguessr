@@ -119,6 +119,8 @@
     </button>
   </div>
 
+  <MapVotingOverlay />
+
   <AiDescriptionOverlay
     :game-state
     :settings-visible
@@ -154,6 +156,7 @@ import Scoreboard from './Scoreboard.vue'
 import Leaderboard from './Leaderboard/Leaderboard.vue'
 import Timer from './Timer.vue'
 import AiDescriptionOverlay from './AiDescriptionOverlay.vue'
+import MapVotingOverlay from './MapVotingOverlay.vue'
 
 import IconDice from '@/assets/icons/dice.svg'
 import IconRotateRight from '@/assets/icons/rotate-right.svg'

@@ -40,9 +40,16 @@ export default class GameHandler {
   #socket: Socket | undefined
 
   #game: Game
-  #mapVoting = new MapVoting(async (message) => {
-    await this.#backend?.sendMessage(message, { system: true })
-  })
+  #mapVotingState: MapVotingState | null = null
+  #mapVoting = new MapVoting(
+    async (message) => {
+      await this.#backend?.sendMessage(message, { system: true })
+    },
+    (state) => {
+      this.#mapVotingState = state
+      if (!this.#win.isDestroyed()) this.#win.webContents.send('map-voting-state', state)
+    }
+  )
   #autoCgVotingGame: string | undefined
 
   #startAutoCgVoting() {
@@ -718,6 +725,7 @@ export default class GameHandler {
       if (!settings.autoCgEnabled) return null
       return map ?? (this.#game.seed?.map ? { id: this.#game.seed.map } : null)
     })
+    ipcMain.handle('map-voting:get-state', () => this.#mapVotingState)
     this.#win.once('closed', () => this.#mapVoting.cancel())
 
     ipcMain.on('reconnect', () => {

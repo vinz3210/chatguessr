@@ -212,6 +212,13 @@ export const chatguessrApi = {
     return ipcRendererOn('game-quitted', callback)
   },
 
+  onMapVotingState(callback: (state: MapVotingState | null) => void) {
+    return ipcRendererOn('map-voting-state', callback)
+  },
+  getMapVotingState(): Promise<MapVotingState | null> {
+    return ipcRenderer.invoke('map-voting:get-state')
+  },
+
   onReceiveGuess(callback: (guess: Guess) => void) {
     return ipcRendererOn('render-guess', callback)
   },
