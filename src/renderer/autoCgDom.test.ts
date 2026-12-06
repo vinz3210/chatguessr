@@ -33,6 +33,15 @@ describe('AutoCG Play button', () => {
     expect(enabled.click).toHaveBeenCalledOnce()
   })
 
+  it("looks for the redesigned map page's Play button (hashed class names)", () => {
+    const querySelectorAll = vi.fn(() => [playButton()])
+    vi.stubGlobal('document', { querySelectorAll })
+    expect(startAutoCgMap()).toBe(true)
+    expect(querySelectorAll).toHaveBeenCalledWith(
+      expect.stringContaining('[class*="_desktopBar_"] button[class*="_variantPrimary_"]')
+    )
+  })
+
   it('waits when no enabled Play button is available', () => {
     const button = playButton(true)
     vi.stubGlobal('document', { querySelectorAll: () => [button] })

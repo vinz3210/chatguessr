@@ -21,8 +21,15 @@ export function startAutoCgMap(nmpz?: boolean) {
       return false
     }
   }
+  // GeoGuessr now hashes its class names (`_desktopBar_xpqog_6`, `_variantPrimary_1embx_55`),
+  // so match the stable middle part; the older selectors stay as fallbacks.
   const candidates = document.querySelectorAll<HTMLButtonElement>(
-    '[data-qa="start-game-button"], [class*="play-bar_"] button[class*="button_variantPrimary__"], [class*="start-standard-game_"] button[class*="button_variantPrimary__"]'
+    [
+      '[data-qa="start-game-button"]',
+      '[class*="_desktopBar_"] button[class*="_variantPrimary_"]',
+      '[class*="play-bar_"] button[class*="button_variantPrimary__"]',
+      '[class*="start-standard-game_"] button[class*="button_variantPrimary__"]'
+    ].join(', ')
   )
   const button = [...candidates].find(ready)
   if (!button) return false
