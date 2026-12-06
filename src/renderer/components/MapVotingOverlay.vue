@@ -2,7 +2,7 @@
   <transition name="cg-map-vote">
     <div v-if="state" class="cg-map-vote" :class="{ closed: state.phase === 'closed' }">
       <div class="cg-map-vote__header">
-        <span v-if="state.phase === 'open'">Vote for the next map</span>
+        <span v-if="state.phase === 'open'">Map vote</span>
         <span v-else>Next map</span>
         <span v-if="state.phase === 'open'" class="cg-map-vote__timer">{{ remaining }}</span>
         <span v-else class="cg-map-vote__timer">{{ totalVotes }} vote{{ totalVotes === 1 ? '' : 's' }}</span>
@@ -34,9 +34,6 @@
         </li>
       </ol>
 
-      <div v-if="state.phase === 'open'" class="cg-map-vote__hint">
-        Type the emote or number
-      </div>
     </div>
   </transition>
 </template>
@@ -176,11 +173,6 @@ onMounted(async () => {
   font-variant-numeric: tabular-nums;
 }
 
-.cg-map-vote__hint {
-  margin-top: 0.25rem;
-  font-size: 0.62rem;
-  opacity: 0.7;
-}
 
 .cg-map-vote-enter-active,
 .cg-map-vote-leave-active {
