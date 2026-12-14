@@ -300,11 +300,23 @@ export async function makeGameSummaryLink(params: {
 }
 
 /**
+ * GeoGuessr seeds hex-encode pano IDs ("2D43..." for "-C..."), which Google Maps doesn't
+ * understand, so it ignores them. Decode those; pass anything else through unchanged.
+ */
+export function decodePanoId(panoId: string | null | undefined): string | null {
+  if (!panoId) return null
+  if (panoId.length % 2 !== 0 || !/^[0-9A-F]+$/.test(panoId)) return panoId
+  const decoded = Buffer.from(panoId, 'hex').toString('latin1')
+  return /^[\w-]+$/.test(decoded) ? decoded : panoId
+}
+
+/**
  * Make GMaps URL from a Location object
  */
 export async function makeMapsUrl(location: Location_): Promise<string> {
   const url = new URL('https://www.google.com/maps/@?api=1&map_action=pano')
-  if (location.panoId) url.searchParams.set('pano', location.panoId)
+  const panoId = decodePanoId(location.panoId)
+  if (panoId) url.searchParams.set('pano', panoId)
   url.searchParams.set('viewpoint', `${location.lat},${location.lng}`)
   url.searchParams.set('heading', String(location.heading))
   url.searchParams.set('pitch', String(location.pitch))

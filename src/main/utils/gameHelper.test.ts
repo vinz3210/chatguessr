@@ -239,3 +239,17 @@ describe('getAxisDistances', () => {
     expect(axis.lng).toBeCloseTo(2 * 111.32)
   })
 })
+
+describe('decodePanoId', () => {
+  it('decodes hex-encoded GeoGuessr pano IDs', () => {
+    expect(GameHelper.decodePanoId('2D4358757031614237616373466976476C4D68457967')).toBe(
+      '-CXup1aB7acsFivGlMhEyg'
+    )
+  })
+
+  it('leaves plain pano IDs and empty values alone', () => {
+    expect(GameHelper.decodePanoId('-CXup1aB7acsFivGlMhEyg')).toBe('-CXup1aB7acsFivGlMhEyg')
+    expect(GameHelper.decodePanoId(null)).toBeNull()
+    expect(GameHelper.decodePanoId('')).toBeNull()
+  })
+})

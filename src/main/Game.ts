@@ -158,7 +158,9 @@ export default class Game {
 
       try {
         this.#db.createGame(this.seed)
-        this.#roundId = this.#db.createRound(this.seed.token, this.seed.rounds[0], this.invertScoring ? 1 : 0)
+        // The seed can already be past round 1 (e.g. a game continued from the GeoGuessr site), so
+        // store the round that is being played now. #assignStreakCode reads the same round.
+        this.#roundId = this.#db.createRound(this.seed.token, this.seed.rounds.at(-1)!, this.invertScoring ? 1 : 0)
       } catch (err) {
         // In this case we are restoring an existing game.
         if (err instanceof Error && err.message.includes('UNIQUE constraint failed: games.id')) {
