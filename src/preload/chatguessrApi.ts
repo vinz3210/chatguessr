@@ -138,8 +138,8 @@ export const chatguessrApi = {
     return ipcRenderer.invoke('ai-painting:list-styles')
   },
 
-  getCachedAiPainting(): Promise<AiPainting | null> {
-    return ipcRenderer.invoke('ai-painting:get-cached')
+  getCachedAiPainting(location: LatLng): Promise<AiPainting | null> {
+    return ipcRenderer.invoke('ai-painting:get-cached', location)
   },
 
   /** `force` paints again even when this round already has a painting (e.g. after an error). */

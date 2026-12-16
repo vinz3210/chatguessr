@@ -148,7 +148,8 @@ async function paintRound(force = false) {
   setBitmap(null)
 
   try {
-    const cached = force ? null : await chatguessrApi.getCachedAiPainting()
+    const round = { lat: location.lat, lng: location.lng }
+    const cached = force ? null : await chatguessrApi.getCachedAiPainting(round)
     if (isCancelled()) return
     if (cached) return await show(cached, run)
 
@@ -160,8 +161,20 @@ async function paintRound(force = false) {
     })
     if (!capture || isCancelled()) return
 
+    // A round can end while its panorama is still loading. Then the capture may show the next
+    // round, so start over for whatever round is on now.
+    const now = await chatguessrApi.getCurrentLocation().catch(() => null)
+    if (isCancelled()) return
+    if (!now || `${now.lat},${now.lng}` !== key) {
+      paintedKey = null
+      return paintRound()
+    }
+
     status.value = 'painting'
-    const result = await chatguessrApi.paintPanorama({ image: capture.image }, force)
+    const result = await chatguessrApi.paintPanorama(
+      { image: capture.image, location: round },
+      force
+    )
     if (isCancelled()) return
     if (result.ok) {
       await show(result.painting, run)

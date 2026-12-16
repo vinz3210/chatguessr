@@ -409,6 +409,8 @@ type AiPainting = {
 type AiPaintingRequest = {
   /** JPEG data URL of what the Street View showed. */
   image: string
+  /** The round the image was captured in; the painting is cached under it. */
+  location: LatLng
 }
 
 type AiPaintingResult = { ok: true; painting: AiPainting } | { ok: false; error: string }
