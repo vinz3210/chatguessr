@@ -5,6 +5,7 @@ import Game from './Game'
 import TwitchBackend from './utils/useTwitchJS'
 import { settings, saveSettings } from './utils/useSettings'
 import useAiDescription from './utils/useAiDescription'
+import useAiPainting from './utils/useAiPainting'
 import { getCountryCode } from './utils/countryLookup'
 
 import {
@@ -683,6 +684,9 @@ export default class GameHandler {
     useAiDescription(() =>
       this.#game.isInGame && this.#game.seed ? this.#game.getLocation() : undefined
     )
+    useAiPainting(() =>
+      this.#game.isInGame && this.#game.seed ? this.#game.getLocation() : undefined
+    )
 
     ipcMain.on('save-settings', (_event, settings_: Settings) => {
       saveSettings(settings_)
@@ -1039,6 +1043,8 @@ export default class GameHandler {
       returnString += `Scoring: lat/lng | `
     if (settings.aiDescriptionMode)
       returnString += `AI Description: on | `
+    if (settings.aiPaintingMode)
+      returnString += `AI Painting: on | `
     if (returnString === "")
       returnString = "No special modes activated"
     if (settings.modifierMinusPointsIfWrongCountry && settings.modifierMinusPointsIfWrongCountry !== 0)

@@ -87,6 +87,12 @@ const defaultSettings = {
   aiDescriptionMode: false,
   // The OpenRouter API key is kept out of here on purpose: settings are readable from the page.
   aiDescriptionModel: 'google/gemini-3.8-flash',
+  // Shows an AI-repainted copy of the round's view instead of the Street View (NMPZ).
+  aiPaintingMode: false,
+  aiPaintingModel: 'black-forest-labs/flux-3-image-klein',
+  aiPaintingResolution: '1K' as PaintingResolution,
+  // Stored as the switched-off styles, so styles added later are on by default.
+  aiPaintingDisabledStyles: [] as string[],
   // Opt-in: every read-aloud is a paid OpenRouter request.
   ttsEnabled: false,
   // 'local' (Pocket TTS on this computer, voice cloned from a recording) is still wired up but

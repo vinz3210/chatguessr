@@ -387,6 +387,32 @@ type AiModelOption = {
   name: string
 }
 
+type PaintingStyle = {
+  id: string
+  /** Shown on the painting, e.g. "Watercolor" or "after Vermeer". */
+  label: string
+  /** Finishes "Repaint this photo as …". */
+  prompt: string
+}
+
+type PaintingResolution = '1K' | '1.5K' | '2K'
+
+type AiPainting = {
+  /** The encoded image, e.g. JPEG bytes. */
+  image: Uint8Array
+  mediaType: string
+  styleId: string
+  styleLabel: string
+  model: string
+}
+
+type AiPaintingRequest = {
+  /** JPEG data URL of what the Street View showed. */
+  image: string
+}
+
+type AiPaintingResult = { ok: true; painting: AiPainting } | { ok: false; error: string }
+
 type TtsStatus = {
   modelReady: boolean
   /** Bytes so far while the voice model is downloading. */

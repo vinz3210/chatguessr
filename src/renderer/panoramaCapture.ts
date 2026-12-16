@@ -11,7 +11,7 @@ const POSITION_GRACE_MS = 8000
 const BLANK_TIMEOUT_MS = 30000
 const SAME_PLACE_KM = 1
 
-const MAX_IMAGE_WIDTH = 1280
+const DEFAULT_MAX_IMAGE_WIDTH = 1280
 const JPEG_QUALITY = 0.85
 
 export type PanoramaCapture = AiDescriptionRequest
@@ -21,6 +21,8 @@ type CaptureOptions = {
   streetView: () => google.maps.StreetViewPanorama | undefined
   location: Location_
   isCancelled: () => boolean
+  /** Wider canvases are scaled down to this. */
+  maxWidth?: number
 }
 
 export function findPanoramaRoot(): HTMLElement | null {
@@ -68,8 +70,8 @@ function isCanvasBlank(canvas: HTMLCanvasElement): boolean {
   }
 }
 
-async function encodeCanvas(canvas: HTMLCanvasElement): Promise<string> {
-  const scale = Math.min(1, MAX_IMAGE_WIDTH / canvas.width)
+async function encodeCanvas(canvas: HTMLCanvasElement, maxWidth: number): Promise<string> {
+  const scale = Math.min(1, maxWidth / canvas.width)
   const image = new OffscreenCanvas(
     Math.round(canvas.width * scale),
     Math.round(canvas.height * scale)
@@ -109,7 +111,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 export async function captureRoundPanorama({
   streetView,
   location,
-  isCancelled
+  isCancelled,
+  maxWidth = DEFAULT_MAX_IMAGE_WIDTH
 }: CaptureOptions): Promise<PanoramaCapture | null> {
   let shownSince: number | null = null
   let shownPano: string | undefined
@@ -150,7 +153,7 @@ export async function captureRoundPanorama({
 
     const pov = sv?.getPov()
     return {
-      image: await encodeCanvas(canvas),
+      image: await encodeCanvas(canvas, maxWidth),
       heading: pov?.heading ?? location.heading,
       pitch: pov?.pitch ?? location.pitch
     }

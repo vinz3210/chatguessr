@@ -292,6 +292,57 @@
             </div>
 
             <hr />
+            <h2>AI Painting Mode <small>(NMPZ, uses the API key above)</small></h2>
+            <div class="ml-05">
+              <label
+                class="form__group"
+                data-tip="Hides the Street View and shows an AI painting of it in a random style instead. Turns off AI Description Mode"
+              >
+                AI Painting Mode
+                <input v-model="settings.aiPaintingMode" type="checkbox" />
+              </label>
+              <label
+                class="form__group"
+                data-tip="An OpenRouter image model that takes a reference image (default: black-forest-labs/flux-3-image-klein)"
+              >
+                Image model :
+                <input
+                  v-model.trim="settings.aiPaintingModel"
+                  type="text"
+                  spellcheck="false"
+                  style="width: 260px"
+                />
+              </label>
+              <label
+                class="form__group"
+                data-tip="Sharper paintings cost more per round"
+              >
+                Resolution :
+                <select v-model="settings.aiPaintingResolution">
+                  <option value="1K">1K (cheapest)</option>
+                  <option value="1.5K">1.5K</option>
+                  <option value="2K">2K</option>
+                </select>
+              </label>
+              <div class="form__group" data-tip="Each round picks one of the ticked styles at random">
+                Styles ({{ enabledPaintingStyleCount }} of {{ paintingStyles.length }}) :
+                <span class="flex gap-02">
+                  <button class="btn" @click="settings.aiPaintingDisabledStyles = []">All</button>
+                </span>
+              </div>
+              <div class="painting-styles">
+                <label v-for="style of paintingStyles" :key="style.id">
+                  <input
+                    type="checkbox"
+                    :checked="!settings.aiPaintingDisabledStyles.includes(style.id)"
+                    @change="togglePaintingStyle(style.id)"
+                  />
+                  {{ style.label }}
+                </label>
+              </div>
+            </div>
+
+            <hr />
             <h2>AI voice <small>(reads AI descriptions aloud)</small></h2>
             <LocalVoiceSettings
               v-if="settings.ttsProvider === 'local'"
@@ -648,6 +699,32 @@ const isKnownVisionModel = computed(
     aiModels.value.some((model) => model.id === settings.aiDescriptionModel)
 )
 
+// AI Painting Mode. Both AI modes replace the panorama, so only one can be on.
+const paintingStyles = shallowRef<PaintingStyle[]>(await chatguessrApi.getPaintingStyles())
+const enabledPaintingStyleCount = computed(
+  () =>
+    paintingStyles.value.filter((style) => !settings.aiPaintingDisabledStyles.includes(style.id))
+      .length
+)
+const togglePaintingStyle = (id: string) => {
+  const disabled = settings.aiPaintingDisabledStyles
+  settings.aiPaintingDisabledStyles = disabled.includes(id)
+    ? disabled.filter((other) => other !== id)
+    : [...disabled, id]
+}
+watch(
+  () => settings.aiPaintingMode,
+  (on) => {
+    if (on) settings.aiDescriptionMode = false
+  }
+)
+watch(
+  () => settings.aiDescriptionMode,
+  (on) => {
+    if (on) settings.aiPaintingMode = false
+  }
+)
+
 const resetModeSettings = () => {
   // Reset all mode settings to their default values
   settings.isTMPZModeEnabled = false
@@ -656,6 +733,7 @@ const resetModeSettings = () => {
   settings.progressiveZoomModeEnabled = false
   settings.progressiveZoomAffectedPoints = 5000
   settings.aiDescriptionMode = false
+  settings.aiPaintingMode = false
   settings.ttsEnabled = false
   settings.isClosestInWrongCountryModeActivated = false
   settings.invertScoring = false
@@ -682,6 +760,18 @@ const resetModeSettings = () => {
 </script>
 
 <style scoped>
+.painting-styles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.25rem 1rem;
+  margin: 0.25rem 0 0.5rem;
+}
+.painting-styles label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
 .menu-button-row {
   display: flex;
   align-items: center;

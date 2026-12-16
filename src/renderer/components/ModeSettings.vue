@@ -248,6 +248,7 @@ const experimentalCount = computed(
       settings.isTMPZModeEnabled,
       settings.peepholeModeEnabled,
       settings.aiDescriptionMode,
+      settings.aiPaintingMode,
       settings.ttsEnabled
     ].filter(Boolean).length
 )
@@ -305,6 +306,7 @@ const activeRules = computed(() => {
   if (settings.isTMPZModeEnabled) rules.push('TMPZ · Experimental')
   if (settings.peepholeModeEnabled) rules.push('Peephole · Experimental')
   if (settings.aiDescriptionMode) rules.push('AI descriptions · Experimental')
+  if (settings.aiPaintingMode) rules.push('AI paintings · Experimental')
   if (settings.ttsEnabled) rules.push('AI voice · Experimental')
   return rules
 })

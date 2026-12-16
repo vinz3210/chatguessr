@@ -134,6 +134,19 @@ export const chatguessrApi = {
     return ipcRenderer.invoke('ai-description:ask', question)
   },
 
+  getPaintingStyles(): Promise<PaintingStyle[]> {
+    return ipcRenderer.invoke('ai-painting:list-styles')
+  },
+
+  getCachedAiPainting(): Promise<AiPainting | null> {
+    return ipcRenderer.invoke('ai-painting:get-cached')
+  },
+
+  /** `force` paints again even when this round already has a painting (e.g. after an error). */
+  paintPanorama(request: AiPaintingRequest, force = false): Promise<AiPaintingResult> {
+    return ipcRenderer.invoke('ai-painting:paint', request, force)
+  },
+
   getTtsStatus(): Promise<TtsStatus> {
     return ipcRenderer.invoke('tts:get-status')
   },
