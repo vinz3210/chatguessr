@@ -138,6 +138,11 @@ export const chatguessrApi = {
     return ipcRenderer.invoke('ai-painting:list-styles')
   },
 
+  /** Opens the folder paintings are saved to. */
+  openPaintingsFolder(): Promise<string> {
+    return ipcRenderer.invoke('ai-painting:open-folder')
+  },
+
   getCachedAiPainting(location: LatLng): Promise<AiPainting | null> {
     return ipcRenderer.invoke('ai-painting:get-cached', location)
   },

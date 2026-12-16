@@ -93,6 +93,8 @@ const defaultSettings = {
   aiPaintingResolution: '1K' as PaintingResolution,
   // Stored as the switched-off styles, so styles added later are on by default.
   aiPaintingDisabledStyles: [] as string[],
+  // Every painting is also saved to Pictures/ChatGuessr Paintings.
+  aiPaintingSaveToDisk: true,
   // Opt-in: every read-aloud is a paid OpenRouter request.
   ttsEnabled: false,
   // 'local' (Pocket TTS on this computer, voice cloned from a recording) is still wired up but

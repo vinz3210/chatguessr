@@ -324,6 +324,18 @@
                   <option value="2K">2K</option>
                 </select>
               </label>
+              <div
+                class="form__group"
+                data-tip="Saves every painting as an image in Pictures/ChatGuessr Paintings"
+              >
+                Save paintings to disk :
+                <span class="flex gap-02">
+                  <button class="btn" @click="chatguessrApi.openPaintingsFolder()">
+                    Open folder
+                  </button>
+                  <input v-model="settings.aiPaintingSaveToDisk" type="checkbox" />
+                </span>
+              </div>
               <div class="form__group" data-tip="Each round picks one of the ticked styles at random">
                 Styles ({{ enabledPaintingStyleCount }} of {{ paintingStyles.length }}) :
                 <span class="flex gap-02">

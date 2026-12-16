@@ -1,4 +1,6 @@
-import { ipcMain } from 'electron'
+import { app, ipcMain, shell } from 'electron'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { store } from './store'
 import { settings } from './useSettings'
 import { describeRequestError, paintPanorama } from './openRouter'
@@ -7,6 +9,36 @@ import { PAINTING_STYLES, pickPaintingStyle } from './paintingStyles'
 // Each painting is a few hundred KB.
 const MAX_CACHED_ROUNDS = 20
 const RESOLUTIONS: PaintingResolution[] = ['1K', '1.5K', '2K']
+
+export const paintingsDir = () => join(app.getPath('pictures'), 'ChatGuessr Paintings')
+
+const EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp'
+}
+
+/** e.g. `2026-12-16_21-23-05_vermeer_48.85837,2.29448.jpg`, in local time. */
+export function paintingFileName(painting: AiPainting, location: LatLng, date = new Date()) {
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const stamp =
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_` +
+    `${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`
+  const place = `${location.lat.toFixed(5)},${location.lng.toFixed(5)}`
+  const extension = EXTENSIONS[painting.mediaType] ?? 'jpg'
+  return `${stamp}_${painting.styleId}_${place}.${extension}`
+}
+
+async function savePainting(painting: AiPainting, location: LatLng) {
+  try {
+    const dir = paintingsDir()
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, paintingFileName(painting, location)), painting.image)
+  } catch (err) {
+    // Saving is a bonus; the round goes on without it.
+    console.error('[ai-painting] could not save painting:', err)
+  }
+}
 
 /**
  * IPC for AI Painting Mode. The renderer captures the panorama; the OpenRouter API key (shared
@@ -56,6 +88,7 @@ export default function useAiPainting() {
         resolution
       )
       remember(key, painting)
+      if (settings.aiPaintingSaveToDisk) void savePainting(painting, request.location)
       return { ok: true, painting }
     } catch (err) {
       // Log the message only: an axios error carries the Authorization header.
@@ -66,6 +99,11 @@ export default function useAiPainting() {
   }
 
   ipcMain.handle('ai-painting:list-styles', () => PAINTING_STYLES)
+
+  ipcMain.handle('ai-painting:open-folder', async () => {
+    await mkdir(paintingsDir(), { recursive: true })
+    return shell.openPath(paintingsDir())
+  })
 
   ipcMain.handle('ai-painting:get-cached', (_event, location: unknown) => {
     const key = requestKey(location)
