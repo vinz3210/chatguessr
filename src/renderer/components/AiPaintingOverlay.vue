@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useStyleTag } from '@vueuse/core'
-import { captureRoundPanorama, findPanoramaRoot } from '../panoramaCapture'
+import { captureRoundPanorama, captureStreetViewSpot, findPanoramaRoot } from '../panoramaCapture'
 
 const { chatguessrApi } = window
 
@@ -214,6 +214,18 @@ watch(
   (state) => {
     if (state === 'none') cancelRun()
   }
+)
+
+// The style editor's example pictures are captured here, where Street View is loaded.
+onBeforeUnmount(
+  chatguessrApi.onCaptureExample(async (id, spot) => {
+    try {
+      chatguessrApi.sendExampleCapture(id, { ok: true, image: await captureStreetViewSpot(spot) })
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      chatguessrApi.sendExampleCapture(id, { ok: false, error })
+    }
+  })
 )
 
 // The game state doesn't always change between rounds, so listen for round events directly too.

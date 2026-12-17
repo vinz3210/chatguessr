@@ -427,7 +427,7 @@ function installStreetViewCapture() {
     class CapturedStreetViewPanorama extends Original {
       constructor(...args: ConstructorParameters<typeof google.maps.StreetViewPanorama>) {
         super(...args)
-        if (args[0] instanceof HTMLElement && args[0].closest('#debugElement')) {
+        if (args[0] instanceof HTMLElement && args[0].closest('#debugElement, [data-cg-ignore-panorama]')) {
           ignoredPanoramas.add(this)
           return
         }

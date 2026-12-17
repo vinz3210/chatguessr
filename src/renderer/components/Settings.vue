@@ -336,21 +336,14 @@
                   <input v-model="settings.aiPaintingSaveToDisk" type="checkbox" />
                 </span>
               </div>
-              <div class="form__group" data-tip="Each round picks one of the ticked styles at random">
-                Styles ({{ enabledPaintingStyleCount }} of {{ paintingStyles.length }}) :
-                <span class="flex gap-02">
-                  <button class="btn" @click="settings.aiPaintingDisabledStyles = []">All</button>
-                </span>
-              </div>
-              <div class="painting-styles">
-                <label v-for="style of paintingStyles" :key="style.id">
-                  <input
-                    type="checkbox"
-                    :checked="!settings.aiPaintingDisabledStyles.includes(style.id)"
-                    @change="togglePaintingStyle(style.id)"
-                  />
-                  {{ style.label }}
-                </label>
+              <div
+                class="form__group"
+                data-tip="Add, change and test the styles in their own window. Each round picks one of the ticked styles at random"
+              >
+                Styles ({{ paintingStyleSummary }}) :
+                <button class="btn bg-primary" @click="openPaintingStyleEditor()">
+                  Edit styles…
+                </button>
               </div>
             </div>
 
@@ -611,7 +604,7 @@
 </template>
 
 <script setup lang="ts">
-import { shallowRef, shallowReactive, reactive, watch, computed } from 'vue'
+import { shallowRef, shallowReactive, reactive, watch, computed, onBeforeUnmount } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import Tabs from './ui/Tabs.vue'
 import ModeSettings from './ModeSettings.vue'
@@ -712,18 +705,17 @@ const isKnownVisionModel = computed(
 )
 
 // AI Painting Mode. Both AI modes replace the panorama, so only one can be on.
-const paintingStyles = shallowRef<PaintingStyle[]>(await chatguessrApi.getPaintingStyles())
-const enabledPaintingStyleCount = computed(
-  () =>
-    paintingStyles.value.filter((style) => !settings.aiPaintingDisabledStyles.includes(style.id))
-      .length
-)
-const togglePaintingStyle = (id: string) => {
-  const disabled = settings.aiPaintingDisabledStyles
-  settings.aiPaintingDisabledStyles = disabled.includes(id)
-    ? disabled.filter((other) => other !== id)
-    : [...disabled, id]
+const paintingStyleSummary = shallowRef('')
+const loadPaintingStyleSummary = async () => {
+  const { styles } = await chatguessrApi.getPaintingStyles()
+  const enabled = styles.filter((style) => style.enabled).length
+  paintingStyleSummary.value = `${enabled || styles.length} of ${styles.length} in use`
 }
+loadPaintingStyleSummary()
+const openPaintingStyleEditor = () => chatguessrApi.openPaintingStyleEditor()
+// The editor is another window; pick up its changes when this one is used again.
+window.addEventListener('focus', loadPaintingStyleSummary)
+onBeforeUnmount(() => window.removeEventListener('focus', loadPaintingStyleSummary))
 watch(
   () => settings.aiPaintingMode,
   (on) => {
@@ -772,18 +764,6 @@ const resetModeSettings = () => {
 </script>
 
 <style scoped>
-.painting-styles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-  gap: 0.25rem 1rem;
-  margin: 0.25rem 0 0.5rem;
-}
-.painting-styles label {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  cursor: pointer;
-}
 .menu-button-row {
   display: flex;
   align-items: center;

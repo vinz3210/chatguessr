@@ -212,3 +212,84 @@ export async function captureRoundPanorama({
     }
   }
 }
+
+// Size of the hidden Street View used for examples: a 1440p stream frame, in CSS pixels.
+const EXAMPLE_WIDTH = 2560
+const EXAMPLE_HEIGHT = 1440
+const EXAMPLE_TIMEOUT_MS = 45000
+// Between two polls of a finished panorama, only noise.
+const STEADY_DIFFERENCE = 1.5
+
+/**
+ * Loads a Street View spot in a hidden panorama, waits for it to sharpen, and grabs it as a JPEG
+ * data URL. Needs Google's Street View, which GeoGuessr loads on its game and map pages.
+ */
+export async function captureStreetViewSpot(spot: PaintingExampleLocation): Promise<string> {
+  if (typeof google === 'undefined' || !google.maps?.StreetViewPanorama) {
+    throw new Error('Street View is not loaded. Open a GeoGuessr game or map page and try again.')
+  }
+  const scale = window.devicePixelRatio || 1
+  const host = document.createElement('div')
+  // Keeps the game from treating this as the round's panorama (see Frame.vue).
+  host.dataset.cgIgnorePanorama = ''
+  host.style.cssText = [
+    'position: fixed',
+    'left: 0',
+    'top: 0',
+    `width: ${Math.round(EXAMPLE_WIDTH / scale)}px`,
+    `height: ${Math.round(EXAMPLE_HEIGHT / scale)}px`,
+    'opacity: 0',
+    'pointer-events: none',
+    'z-index: -1'
+  ].join(';')
+  document.body.append(host)
+
+  try {
+    const panorama = new google.maps.StreetViewPanorama(host, {
+      pano: spot.panoId,
+      pov: { heading: spot.heading, pitch: spot.pitch },
+      zoom: 0,
+      disableDefaultUI: true,
+      showRoadLabels: false,
+      linksControl: false,
+      clickToGo: false,
+      motionTracking: false,
+      motionTrackingControl: false
+    })
+    await new Promise<void>((resolve, reject) => {
+      const listener = panorama.addListener('status_changed', () => {
+        listener.remove()
+        if (panorama.getStatus() === google.maps.StreetViewStatus.OK) resolve()
+        else reject(new Error('Street View has no image for this spot.'))
+      })
+    })
+
+    const started = Date.now()
+    let steadySince: number | null = null
+    let previous: Uint8Array | null = null
+    for (;;) {
+      await sleep(POLL_INTERVAL_MS)
+      if (Date.now() - started > EXAMPLE_TIMEOUT_MS) {
+        throw new Error('Could not read the Street View image.')
+      }
+      let canvas: HTMLCanvasElement | null = null
+      for (const candidate of host.querySelectorAll('canvas')) {
+        if (!canvas || candidate.width * candidate.height > canvas.width * canvas.height) {
+          canvas = candidate
+        }
+      }
+      const sample = canvas ? sampleCanvas(canvas) : null
+      if (!canvas || isBlank(sample)) {
+        steadySince = previous = null
+        continue
+      }
+      // Tiles keep sharpening for a while; wait until the picture stops changing.
+      if (!previous || sampleDifference(sample, previous) > STEADY_DIFFERENCE) steadySince = null
+      previous = sample
+      steadySince ??= Date.now()
+      if (Date.now() - steadySince >= SETTLE_MS) return await encodeCanvas(canvas, EXAMPLE_WIDTH)
+    }
+  } finally {
+    host.remove()
+  }
+}

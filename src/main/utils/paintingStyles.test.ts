@@ -1,31 +1,81 @@
 import { describe, expect, it } from 'vitest'
-import { PAINTING_STYLES, enabledPaintingStyles, pickPaintingStyle } from './paintingStyles'
+import {
+  DEFAULT_PAINTING_INSTRUCTIONS,
+  DEFAULT_PAINTING_STYLES,
+  enabledPaintingStyles,
+  paintingPrompt,
+  pickPaintingStyle,
+  sanitizePaintingStyles
+} from './paintingStyles'
 
-describe('painting styles', () => {
-  it('have unique ids', () => {
-    const ids = PAINTING_STYLES.map((style) => style.id)
+const style = (id: string, enabled = true, prompt = `${id} style`): PaintingStyle => ({
+  id,
+  label: id,
+  prompt,
+  enabled
+})
+
+describe('default painting styles', () => {
+  it('have unique ids and are all ticked', () => {
+    const ids = DEFAULT_PAINTING_STYLES.map((entry) => entry.id)
     expect(new Set(ids).size).toBe(ids.length)
+    expect(DEFAULT_PAINTING_STYLES.every((entry) => entry.enabled)).toBe(true)
+  })
+})
+
+describe('enabledPaintingStyles', () => {
+  it('keeps the ticked styles that have a prompt', () => {
+    const styles = [style('a'), style('b', false), style('c', true, '  ')]
+    expect(enabledPaintingStyles(styles).map((entry) => entry.id)).toEqual(['a'])
   })
 
-  it('leave out switched-off styles', () => {
-    const enabled = enabledPaintingStyles(['watercolor', 'comic'])
-    expect(enabled.map((style) => style.id)).not.toContain('watercolor')
-    expect(enabled).toHaveLength(PAINTING_STYLES.length - 2)
+  it('uses every style when none is ticked, and the defaults when there are none', () => {
+    expect(enabledPaintingStyles([style('a', false), style('b', false)])).toHaveLength(2)
+    expect(enabledPaintingStyles([])).toBe(DEFAULT_PAINTING_STYLES)
   })
+})
 
-  it('fall back to every style when all are switched off', () => {
-    expect(enabledPaintingStyles(PAINTING_STYLES.map((style) => style.id))).toEqual(
-      PAINTING_STYLES
+describe('pickPaintingStyle', () => {
+  it("doesn't repeat the previous round's style when there is a choice", () => {
+    const styles = [style('monet'), style('vermeer'), style('dali', false)]
+    for (const random of [0, 0.5, 0.99]) {
+      expect(pickPaintingStyle(styles, 'monet', () => random).id).toBe('vermeer')
+    }
+    expect(pickPaintingStyle([style('monet')], 'monet').id).toBe('monet')
+  })
+})
+
+describe('paintingPrompt', () => {
+  it('puts the style into the instructions', () => {
+    expect(paintingPrompt({ prompt: ' a fresco ' }, 'Paint {style}, please.')).toBe(
+      'Paint a fresco, please.'
+    )
+    expect(paintingPrompt({ prompt: 'a fresco' })).toContain(
+      'Repaint this Street View photo as a fresco.'
     )
   })
 
-  it("don't repeat the previous round's style when there is a choice", () => {
-    const others = PAINTING_STYLES.filter((style) => !['monet', 'vermeer'].includes(style.id))
-    const disabled = others.map((style) => style.id)
-    for (const random of [0, 0.5, 0.99]) {
-      expect(pickPaintingStyle(disabled, 'monet', () => random).id).toBe('vermeer')
-    }
-    // With a single style left, it is picked every round.
-    expect(pickPaintingStyle([...disabled, 'vermeer'], 'monet').id).toBe('monet')
+  it('still sends the style when the instructions lost the placeholder', () => {
+    expect(paintingPrompt({ prompt: 'a fresco' }, 'Keep the road.')).toBe(
+      'Repaint this photo as a fresco.\n\nKeep the road.'
+    )
+    expect(paintingPrompt({ prompt: 'a fresco' }, '  ')).toBe(
+      paintingPrompt({ prompt: 'a fresco' }, DEFAULT_PAINTING_INSTRUCTIONS)
+    )
+  })
+})
+
+describe('sanitizePaintingStyles', () => {
+  it('drops broken and duplicate entries', () => {
+    expect(sanitizePaintingStyles('nope')).toBeNull()
+    expect(
+      sanitizePaintingStyles([
+        style('a'),
+        { id: 'a', label: 'again', prompt: 'x' },
+        { label: 'no id' },
+        null,
+        { id: 'b', label: 3, prompt: 'p' }
+      ])
+    ).toEqual([style('a'), { id: 'b', label: '', prompt: 'p', enabled: true }])
   })
 })

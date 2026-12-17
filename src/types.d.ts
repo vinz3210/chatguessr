@@ -391,9 +391,36 @@ type PaintingStyle = {
   id: string
   /** Shown on the painting, e.g. "Watercolor" or "after Vermeer". */
   label: string
-  /** Finishes "Repaint this photo as …". */
+  /** Replaces {style} in the painting instructions. */
   prompt: string
+  /** Rounds pick from the enabled styles. */
+  enabled: boolean
 }
+
+type PaintingStyleSet = {
+  styles: PaintingStyle[]
+  /** The prompt sent with every painting; {style} is replaced with the style's prompt. */
+  instructions: string
+}
+
+type PaintingExampleLocation = {
+  label: string
+  panoId: string
+  heading: number
+  pitch: number
+}
+
+type PaintingExample = {
+  label: string
+  /** JPEG data URL, or null until it has been captured or chosen. */
+  image: string | null
+}
+
+type PaintingExampleCapture = { ok: true; image: string } | { ok: false; error: string }
+
+type PaintingTestResult =
+  | { ok: true; image: Uint8Array; mediaType: string; seconds: number; cost?: number }
+  | { ok: false; error: string }
 
 type PaintingResolution = '1K' | '1.5K' | '2K'
 
@@ -404,6 +431,8 @@ type AiPainting = {
   styleId: string
   styleLabel: string
   model: string
+  /** USD, when OpenRouter reports it. */
+  cost?: number
 }
 
 type AiPaintingRequest = {

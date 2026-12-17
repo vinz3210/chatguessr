@@ -221,18 +221,19 @@ export async function askAboutPanorama(
 export async function parseImageResponse(
   data: any,
   download: (url: string) => Promise<Buffer> = downloadImage
-): Promise<{ bytes: Buffer; mediaType: string }> {
+): Promise<{ bytes: Buffer; mediaType: string; cost?: number }> {
   const image = data?.data?.[0]
   if (!image) {
     const apiMessage = data?.error?.message
     throw new Error(apiMessage ? `OpenRouter: ${apiMessage}` : 'OpenRouter returned no image.')
   }
   const mediaType = typeof image.media_type === 'string' ? image.media_type : 'image/jpeg'
+  const cost = typeof data.usage?.cost === 'number' ? data.usage.cost : undefined
   if (typeof image.b64_json === 'string' && image.b64_json) {
-    return { bytes: Buffer.from(image.b64_json, 'base64'), mediaType }
+    return { bytes: Buffer.from(image.b64_json, 'base64'), mediaType, cost }
   }
   if (typeof image.url === 'string' && image.url) {
-    return { bytes: await download(image.url), mediaType }
+    return { bytes: await download(image.url), mediaType, cost }
   }
   throw new Error('OpenRouter returned an empty image.')
 }
@@ -247,12 +248,13 @@ async function downloadImage(url: string): Promise<Buffer> {
 export function paintingRequestBody(
   model: string,
   image: string,
-  style: PaintingStyle,
-  resolution: PaintingResolution
+  style: Pick<PaintingStyle, 'prompt'>,
+  resolution: PaintingResolution,
+  instructions?: string
 ) {
   return {
     model,
-    prompt: paintingPrompt(style),
+    prompt: paintingPrompt(style, instructions),
     input_references: [{ type: 'image_url', image_url: { url: image } }],
     // NMPZ on a 16:9 stream: the painting fills the screen exactly like the Street View did.
     aspect_ratio: '16:9',
@@ -269,24 +271,26 @@ export async function paintPanorama(
   model: string,
   image: string,
   style: PaintingStyle,
-  resolution: PaintingResolution
+  resolution: PaintingResolution,
+  instructions?: string
 ): Promise<AiPainting> {
   const { data } = await axios.post(
     `${OPENROUTER_API_URL}/images`,
-    paintingRequestBody(model, image, style, resolution),
+    paintingRequestBody(model, image, style, resolution, instructions),
     {
       headers: { Authorization: `Bearer ${apiKey}`, 'X-Title': 'ChatGuessr' },
       timeout: IMAGE_TIMEOUT_MS,
       maxBodyLength: Infinity
     }
   )
-  const { bytes, mediaType } = await parseImageResponse(data)
+  const { bytes, mediaType, cost } = await parseImageResponse(data)
   return {
     image: new Uint8Array(bytes),
     mediaType,
     styleId: style.id,
     styleLabel: style.label,
-    model
+    model,
+    cost
   }
 }
 

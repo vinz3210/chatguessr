@@ -91,8 +91,6 @@ const defaultSettings = {
   aiPaintingMode: false,
   aiPaintingModel: 'black-forest-labs/flux-3-image-klein',
   aiPaintingResolution: '1K' as PaintingResolution,
-  // Stored as the switched-off styles, so styles added later are on by default.
-  aiPaintingDisabledStyles: [] as string[],
   // Every painting is also saved to Pictures/ChatGuessr Paintings.
   aiPaintingSaveToDisk: true,
   // Opt-in: every read-aloud is a paid OpenRouter request.

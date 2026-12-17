@@ -55,6 +55,12 @@ const config: ForgeConfig = {
           entry: 'src/renderer/renderer.ts',
           config: 'vite.renderer.config.ts'
         },
+        // AI painting style editor: its own window, a Vue app injected by its preload.
+        { entry: 'src/preload/style_editor_preload.ts' },
+        {
+          entry: 'src/renderer/styleEditor/style_editor.ts',
+          config: 'vite.renderer.config.ts'
+        },
         { entry: 'src/auth/auth_preload.ts' },
         { entry: 'src/auth/auth_impl.ts' }
       ],

@@ -313,7 +313,8 @@ describe('chatMessages', () => {
 const WATERCOLOR: PaintingStyle = {
   id: 'watercolor',
   label: 'Watercolor',
-  prompt: 'a watercolor painting'
+  prompt: 'a watercolor painting',
+  enabled: true
 }
 
 describe('paintPanorama', () => {

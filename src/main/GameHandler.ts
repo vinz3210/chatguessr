@@ -684,7 +684,7 @@ export default class GameHandler {
     useAiDescription(() =>
       this.#game.isInGame && this.#game.seed ? this.#game.getLocation() : undefined
     )
-    useAiPainting()
+    useAiPainting(() => this.#win)
 
     ipcMain.on('save-settings', (_event, settings_: Settings) => {
       saveSettings(settings_)

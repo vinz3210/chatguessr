@@ -134,8 +134,21 @@ export const chatguessrApi = {
     return ipcRenderer.invoke('ai-description:ask', question)
   },
 
-  getPaintingStyles(): Promise<PaintingStyle[]> {
-    return ipcRenderer.invoke('ai-painting:list-styles')
+  getPaintingStyles(): Promise<PaintingStyleSet> {
+    return ipcRenderer.invoke('painting-styles:get')
+  },
+
+  openPaintingStyleEditor(): Promise<void> {
+    return ipcRenderer.invoke('painting-styles:open-editor')
+  },
+
+  /** The style editor asks this window to capture its example spots in Street View. */
+  onCaptureExample(callback: (id: string, location: PaintingExampleLocation) => void) {
+    return ipcRendererOn('painting-examples:capture', callback)
+  },
+
+  sendExampleCapture(id: string, result: PaintingExampleCapture) {
+    ipcRenderer.send('painting-examples:captured', id, result)
   },
 
   /** Opens the folder paintings are saved to. */
