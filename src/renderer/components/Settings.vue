@@ -292,6 +292,62 @@
             </div>
 
             <hr />
+            <h2>AI Painting Mode <small>(NMPZ, uses the API key above)</small></h2>
+            <div class="ml-05">
+              <label
+                class="form__group"
+                data-tip="Hides the Street View and shows an AI painting of it in a random style instead. Turns off AI Description Mode"
+              >
+                AI Painting Mode
+                <input v-model="settings.aiPaintingMode" type="checkbox" />
+              </label>
+              <label
+                class="form__group"
+                data-tip="An OpenRouter image model that takes a reference image (default: black-forest-labs/flux-3-image-klein)"
+              >
+                Image model :
+                <input
+                  v-model.trim="settings.aiPaintingModel"
+                  type="text"
+                  spellcheck="false"
+                  style="width: 260px"
+                />
+              </label>
+              <label
+                class="form__group"
+                data-tip="Sharper paintings cost more per round"
+              >
+                Resolution :
+                <select v-model="settings.aiPaintingResolution">
+                  <option value="1K">1K (cheapest)</option>
+                  <option value="1.5K">1.5K</option>
+                  <option value="2K">2K</option>
+                </select>
+              </label>
+              <div
+                class="form__group"
+                data-tip="Saves every painting as an image in Pictures/ChatGuessr Paintings"
+              >
+                Save paintings to disk :
+                <span class="flex gap-02">
+                  <button class="btn" @click="chatguessrApi.openPaintingsFolder()">
+                    Open folder
+                  </button>
+                  <input v-model="settings.aiPaintingSaveToDisk" type="checkbox" />
+                </span>
+              </div>
+              <div
+                class="form__group"
+                data-tip="Add, change and test the styles in their own window. Each round picks one of the ticked styles at random"
+              >
+                Styles ({{ paintingStyleSummary }}) :
+                <button class="btn bg-primary" @click="openPaintingStyleEditor()">
+                  Edit styles…
+                </button>
+              </div>
+            </div>
+
+            <hr />
             <h2>AI voice <small>(reads AI descriptions aloud)</small></h2>
             <LocalVoiceSettings
               v-if="settings.ttsProvider === 'local'"
@@ -548,7 +604,7 @@
 </template>
 
 <script setup lang="ts">
-import { shallowRef, shallowReactive, reactive, watch, computed } from 'vue'
+import { shallowRef, shallowReactive, reactive, watch, computed, onBeforeUnmount } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import Tabs from './ui/Tabs.vue'
 import ModeSettings from './ModeSettings.vue'
@@ -648,6 +704,31 @@ const isKnownVisionModel = computed(
     aiModels.value.some((model) => model.id === settings.aiDescriptionModel)
 )
 
+// AI Painting Mode. Both AI modes replace the panorama, so only one can be on.
+const paintingStyleSummary = shallowRef('')
+const loadPaintingStyleSummary = async () => {
+  const { styles } = await chatguessrApi.getPaintingStyles()
+  const enabled = styles.filter((style) => style.enabled).length
+  paintingStyleSummary.value = `${enabled || styles.length} of ${styles.length} in use`
+}
+loadPaintingStyleSummary()
+const openPaintingStyleEditor = () => chatguessrApi.openPaintingStyleEditor()
+// The editor is another window; pick up its changes when this one is used again.
+window.addEventListener('focus', loadPaintingStyleSummary)
+onBeforeUnmount(() => window.removeEventListener('focus', loadPaintingStyleSummary))
+watch(
+  () => settings.aiPaintingMode,
+  (on) => {
+    if (on) settings.aiDescriptionMode = false
+  }
+)
+watch(
+  () => settings.aiDescriptionMode,
+  (on) => {
+    if (on) settings.aiPaintingMode = false
+  }
+)
+
 const resetModeSettings = () => {
   // Reset all mode settings to their default values
   settings.isTMPZModeEnabled = false
@@ -656,6 +737,7 @@ const resetModeSettings = () => {
   settings.progressiveZoomModeEnabled = false
   settings.progressiveZoomAffectedPoints = 5000
   settings.aiDescriptionMode = false
+  settings.aiPaintingMode = false
   settings.ttsEnabled = false
   settings.isClosestInWrongCountryModeActivated = false
   settings.invertScoring = false

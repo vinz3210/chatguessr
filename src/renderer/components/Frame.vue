@@ -132,6 +132,12 @@
     :get-street-view="() => MWStreetViewInstance"
   />
 
+  <AiPaintingOverlay
+    :game-state
+    :settings-visible
+    :get-street-view="() => MWStreetViewInstance"
+  />
+
   <Suspense>
     <Modal :is-visible="settingsVisible" @close="settingsVisible = false">
       <Settings
@@ -161,6 +167,7 @@ import Scoreboard from './Scoreboard.vue'
 import Leaderboard from './Leaderboard/Leaderboard.vue'
 import Timer from './Timer.vue'
 import AiDescriptionOverlay from './AiDescriptionOverlay.vue'
+import AiPaintingOverlay from './AiPaintingOverlay.vue'
 
 import IconDice from '@/assets/icons/dice.svg'
 import IconRotateRight from '@/assets/icons/rotate-right.svg'
@@ -420,7 +427,7 @@ function installStreetViewCapture() {
     class CapturedStreetViewPanorama extends Original {
       constructor(...args: ConstructorParameters<typeof google.maps.StreetViewPanorama>) {
         super(...args)
-        if (args[0] instanceof HTMLElement && args[0].closest('#debugElement')) {
+        if (args[0] instanceof HTMLElement && args[0].closest('#debugElement, [data-cg-ignore-panorama]')) {
           ignoredPanoramas.add(this)
           return
         }
@@ -641,8 +648,8 @@ function getClosestHeadingPano(currentHeading: number, streetViewInstance): stri
 async function rotationFunction(){
       const settings = await chatguessrApi.getSettings()
 
-    // Nobody sees the spin in AI Description Mode, and it would blur the panorama capture.
-    if (settings.autorotateAtStart && !settings.aiDescriptionMode) {
+    // Nobody sees the spin in the AI modes, and it would blur the panorama capture.
+    if (settings.autorotateAtStart && !settings.aiDescriptionMode && !settings.aiPaintingMode) {
       setTimeout(() => {
         console.log("!!!!!!!!!!!!!!!")
         onSpinLeft360()

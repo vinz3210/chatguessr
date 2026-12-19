@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { paintingPrompt } from './paintingStyles'
 
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1'
 const COMPLETION_TIMEOUT_MS = 60_000
@@ -6,6 +7,8 @@ const COMPLETION_TIMEOUT_MS = 60_000
 const MAX_CHAT_HISTORY = 20
 const SPEECH_TIMEOUT_MS = 60_000
 const MODELS_TIMEOUT_MS = 15_000
+// Image models take from a few seconds (FLUX Klein) to half a minute and more.
+const IMAGE_TIMEOUT_MS = 120_000
 // Generating a piece takes time roughly in proportion to its length, so pieces start small and
 // grow: each comes back before the shorter one ahead of it has finished playing.
 const FIRST_SPEECH_GROUP_CHARS = 100
@@ -212,6 +215,83 @@ export async function askAboutPanorama(
   question: string
 ): Promise<string> {
   return complete(apiKey, model, chatMessages(request, description, history, question))
+}
+
+/** Reads the image out of an `/images` response: base64 inline, or a link to download. */
+export async function parseImageResponse(
+  data: any,
+  download: (url: string) => Promise<Buffer> = downloadImage
+): Promise<{ bytes: Buffer; mediaType: string; cost?: number }> {
+  const image = data?.data?.[0]
+  if (!image) {
+    const apiMessage = data?.error?.message
+    throw new Error(apiMessage ? `OpenRouter: ${apiMessage}` : 'OpenRouter returned no image.')
+  }
+  const mediaType = typeof image.media_type === 'string' ? image.media_type : 'image/jpeg'
+  const cost = typeof data.usage?.cost === 'number' ? data.usage.cost : undefined
+  if (typeof image.b64_json === 'string' && image.b64_json) {
+    return { bytes: Buffer.from(image.b64_json, 'base64'), mediaType, cost }
+  }
+  if (typeof image.url === 'string' && image.url) {
+    return { bytes: await download(image.url), mediaType, cost }
+  }
+  throw new Error('OpenRouter returned an empty image.')
+}
+
+async function downloadImage(url: string): Promise<Buffer> {
+  // No API key here: the link is a plain download, often from another host.
+  const { data } = await axios.get(url, { responseType: 'arraybuffer', timeout: IMAGE_TIMEOUT_MS })
+  return Buffer.from(data)
+}
+
+/** The request body that repaints `image` in `style`. Exported for tests. */
+export function paintingRequestBody(
+  model: string,
+  image: string,
+  style: Pick<PaintingStyle, 'prompt'>,
+  resolution: PaintingResolution,
+  instructions?: string
+) {
+  return {
+    model,
+    prompt: paintingPrompt(style, instructions),
+    input_references: [{ type: 'image_url', image_url: { url: image } }],
+    // NMPZ on a 16:9 stream: the painting fills the screen exactly like the Street View did.
+    aspect_ratio: '16:9',
+    resolution,
+    output_format: 'jpeg',
+    response_format: 'b64_json',
+    n: 1
+  }
+}
+
+/** Repaints a Street View capture with an OpenRouter image model. */
+export async function paintPanorama(
+  apiKey: string,
+  model: string,
+  image: string,
+  style: PaintingStyle,
+  resolution: PaintingResolution,
+  instructions?: string
+): Promise<AiPainting> {
+  const { data } = await axios.post(
+    `${OPENROUTER_API_URL}/images`,
+    paintingRequestBody(model, image, style, resolution, instructions),
+    {
+      headers: { Authorization: `Bearer ${apiKey}`, 'X-Title': 'ChatGuessr' },
+      timeout: IMAGE_TIMEOUT_MS,
+      maxBodyLength: Infinity
+    }
+  )
+  const { bytes, mediaType, cost } = await parseImageResponse(data)
+  return {
+    image: new Uint8Array(bytes),
+    mediaType,
+    styleId: style.id,
+    styleLabel: style.label,
+    model,
+    cost
+  }
 }
 
 export function pickVisionModels(models: any[]): AiModelOption[] {

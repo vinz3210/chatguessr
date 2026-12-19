@@ -134,6 +134,37 @@ export const chatguessrApi = {
     return ipcRenderer.invoke('ai-description:ask', question)
   },
 
+  getPaintingStyles(): Promise<PaintingStyleSet> {
+    return ipcRenderer.invoke('painting-styles:get')
+  },
+
+  openPaintingStyleEditor(): Promise<void> {
+    return ipcRenderer.invoke('painting-styles:open-editor')
+  },
+
+  /** The style editor asks this window to capture its example spots in Street View. */
+  onCaptureExample(callback: (id: string, location: PaintingExampleLocation) => void) {
+    return ipcRendererOn('painting-examples:capture', callback)
+  },
+
+  sendExampleCapture(id: string, result: PaintingExampleCapture) {
+    ipcRenderer.send('painting-examples:captured', id, result)
+  },
+
+  /** Opens the folder paintings are saved to. */
+  openPaintingsFolder(): Promise<string> {
+    return ipcRenderer.invoke('ai-painting:open-folder')
+  },
+
+  getCachedAiPainting(location: LatLng): Promise<AiPainting | null> {
+    return ipcRenderer.invoke('ai-painting:get-cached', location)
+  },
+
+  /** `force` paints again even when this round already has a painting (e.g. after an error). */
+  paintPanorama(request: AiPaintingRequest, force = false): Promise<AiPaintingResult> {
+    return ipcRenderer.invoke('ai-painting:paint', request, force)
+  },
+
   getTtsStatus(): Promise<TtsStatus> {
     return ipcRenderer.invoke('tts:get-status')
   },

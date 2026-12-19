@@ -309,3 +309,70 @@ describe('chatMessages', () => {
     expect(kept[0]).toEqual({ role: 'user', content: 'message 10' })
   })
 })
+
+const WATERCOLOR: PaintingStyle = {
+  id: 'watercolor',
+  label: 'Watercolor',
+  prompt: 'a watercolor painting',
+  enabled: true
+}
+
+describe('paintPanorama', () => {
+  it('sends the capture as a reference image and returns the decoded painting', async () => {
+    const post = vi.spyOn(axios, 'post').mockResolvedValue({
+      data: { data: [{ b64_json: Buffer.from('jpeg-bytes').toString('base64') }] }
+    })
+    try {
+      const painting = await OpenRouter.paintPanorama(
+        'test-key',
+        'black-forest-labs/flux-3-image-klein',
+        'data:image/jpeg;base64,AAAA',
+        WATERCOLOR,
+        '1K'
+      )
+
+      const [url, body] = post.mock.calls[0] as [string, any]
+      expect(url).toBe('https://openrouter.ai/api/v1/images')
+      expect(body.model).toBe('black-forest-labs/flux-3-image-klein')
+      expect(body.prompt).toContain('a watercolor painting')
+      expect(body.input_references).toEqual([
+        { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } }
+      ])
+      expect(body.aspect_ratio).toBe('16:9')
+      expect(body.resolution).toBe('1K')
+
+      expect(Buffer.from(painting.image).toString()).toBe('jpeg-bytes')
+      expect(painting.mediaType).toBe('image/jpeg')
+      expect(painting.styleLabel).toBe('Watercolor')
+    } finally {
+      post.mockRestore()
+    }
+  })
+})
+
+describe('parseImageResponse', () => {
+  it('keeps the media type the API reports', async () => {
+    const result = await OpenRouter.parseImageResponse({
+      data: [{ b64_json: Buffer.from('png').toString('base64'), media_type: 'image/png' }]
+    })
+    expect(result.mediaType).toBe('image/png')
+    expect(result.bytes.toString()).toBe('png')
+  })
+
+  it('downloads the image when only a link comes back', async () => {
+    const download = vi.fn(async () => Buffer.from('linked'))
+    const result = await OpenRouter.parseImageResponse(
+      { data: [{ url: 'https://example.com/painting.jpg' }] },
+      download
+    )
+    expect(download).toHaveBeenCalledWith('https://example.com/painting.jpg')
+    expect(result.bytes.toString()).toBe('linked')
+  })
+
+  it("reports the API's error when there is no image", async () => {
+    await expect(
+      OpenRouter.parseImageResponse({ error: { message: 'Content was flagged' } })
+    ).rejects.toThrow('OpenRouter: Content was flagged')
+    await expect(OpenRouter.parseImageResponse({ data: [{}] })).rejects.toThrow('empty image')
+  })
+})

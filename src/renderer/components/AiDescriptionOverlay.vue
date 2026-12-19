@@ -222,7 +222,8 @@ async function loadSettings() {
   const setup = [settings.ttsProvider, settings.ttsModel, settings.ttsVoice].join('|')
   if (setup !== voiceSetup) forgetSpokenAudio()
   voiceSetup = setup
-  enabled.value = settings.aiDescriptionMode
+  // Both modes replace the panorama; painting wins if a config file turns on both.
+  enabled.value = settings.aiDescriptionMode && !settings.aiPaintingMode
   model.value = settings.aiDescriptionModel
   ttsEnabled.value = settings.ttsEnabled
   if (!settings.ttsEnabled) stopSpeaking()
