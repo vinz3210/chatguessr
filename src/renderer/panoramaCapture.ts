@@ -220,11 +220,51 @@ const EXAMPLE_TIMEOUT_MS = 45000
 // Between two polls of a finished panorama, only noise.
 const STEADY_DIFFERENCE = 1.5
 
+/** Where to point a hidden Street View: a pano ID, a position, or both. */
+export type StreetViewSpot = {
+  panoId: string | null
+  lat?: number
+  lng?: number
+  heading: number
+  pitch: number
+  zoom?: number
+}
+
+/**
+ * GeoGuessr seeds hex-encode pano IDs ("2D43..." for "-C..."), which Street View doesn't
+ * understand. Decodes those and passes anything else through (see decodePanoId in gameHelper).
+ */
+export function decodePanoId(panoId: string | null | undefined): string | null {
+  if (!panoId) return null
+  if (panoId.length % 2 !== 0 || !/^[0-9A-F]+$/.test(panoId)) return panoId
+  let decoded = ''
+  for (let i = 0; i < panoId.length; i += 2) {
+    decoded += String.fromCharCode(parseInt(panoId.slice(i, i + 2), 16))
+  }
+  return /^[\w-]+$/.test(decoded) ? decoded : panoId
+}
+
+const STATUS_TIMEOUT_MS = 20000
+
+function waitForStatus(panorama: google.maps.StreetViewPanorama): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = (found: boolean) => {
+      clearTimeout(timer)
+      listener.remove()
+      resolve(found)
+    }
+    const timer = setTimeout(() => done(false), STATUS_TIMEOUT_MS)
+    const listener = panorama.addListener('status_changed', () =>
+      done(panorama.getStatus() === google.maps.StreetViewStatus.OK)
+    )
+  })
+}
+
 /**
  * Loads a Street View spot in a hidden panorama, waits for it to sharpen, and grabs it as a JPEG
  * data URL. Needs Google's Street View, which GeoGuessr loads on its game and map pages.
  */
-export async function captureStreetViewSpot(spot: PaintingExampleLocation): Promise<string> {
+export async function captureStreetViewSpot(spot: StreetViewSpot): Promise<string> {
   if (typeof google === 'undefined' || !google.maps?.StreetViewPanorama) {
     throw new Error('Street View is not loaded. Open a GeoGuessr game or map page and try again.')
   }
@@ -245,10 +285,13 @@ export async function captureStreetViewSpot(spot: PaintingExampleLocation): Prom
   document.body.append(host)
 
   try {
+    const pano = decodePanoId(spot.panoId)
+    const position =
+      spot.lat !== undefined && spot.lng !== undefined ? { lat: spot.lat, lng: spot.lng } : null
     const panorama = new google.maps.StreetViewPanorama(host, {
-      pano: spot.panoId,
+      ...(pano ? { pano } : position ? { position } : {}),
       pov: { heading: spot.heading, pitch: spot.pitch },
-      zoom: 0,
+      zoom: spot.zoom ?? 0,
       disableDefaultUI: true,
       showRoadLabels: false,
       linksControl: false,
@@ -256,13 +299,14 @@ export async function captureStreetViewSpot(spot: PaintingExampleLocation): Prom
       motionTracking: false,
       motionTrackingControl: false
     })
-    await new Promise<void>((resolve, reject) => {
-      const listener = panorama.addListener('status_changed', () => {
-        listener.remove()
-        if (panorama.getStatus() === google.maps.StreetViewStatus.OK) resolve()
-        else reject(new Error('Street View has no image for this spot.'))
-      })
-    })
+    let found = await waitForStatus(panorama)
+    // A pano ID can go stale; the nearest panorama to the spot is the next best thing.
+    if (!found && pano && position) {
+      const retry = waitForStatus(panorama)
+      panorama.setPosition(position)
+      found = await retry
+    }
+    if (!found) throw new Error('Street View has no image for this spot.')
 
     const started = Date.now()
     let steadySince: number | null = null

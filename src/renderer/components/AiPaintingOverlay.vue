@@ -86,6 +86,8 @@ onBeforeUnmount(() => rootObserver.disconnect())
 
 let runId = 0
 let paintedKey: string | null = null
+// Paintings of upcoming rounds, started on the results screen; settled once main has cached them.
+const prefetches = new Map<string, Promise<void>>()
 // The painting stays decoded so it can be drawn again when GeoGuessr recreates the panorama.
 let bitmap: ImageBitmap | null = null
 
@@ -149,6 +151,13 @@ async function paintRound(force = false) {
 
   try {
     const round = { lat: location.lat, lng: location.lng }
+    const prefetch = force ? undefined : prefetches.get(key)
+    if (prefetch) {
+      // Painted on the results screen and possibly still on its way.
+      status.value = 'painting'
+      await prefetch
+      if (isCancelled()) return
+    }
     const cached = force ? null : await chatguessrApi.getCachedAiPainting(round)
     if (isCancelled()) return
     if (cached) return await show(cached, run)
@@ -209,10 +218,43 @@ watch(
     if (active) paintRound()
   }
 )
+/**
+ * On the results screen the game already knows the next round, so paint it now in a hidden
+ * Street View; the round then starts with its painting ready instead of waiting for it.
+ */
+async function prepareNextRound() {
+  const next = await chatguessrApi.getCurrentLocation().catch(() => null)
+  if (!next || !enabled.value) return
+  const key = `${next.lat},${next.lng}`
+  // After the last round the game's location stays on the round just played.
+  if (key === paintedKey || prefetches.has(key)) return
+  const round = { lat: next.lat, lng: next.lng }
+
+  const job = (async () => {
+    if (await chatguessrApi.getCachedAiPainting(round)) return
+    const image = await captureStreetViewSpot(next)
+    const result = await chatguessrApi.paintPanorama({ image, location: round })
+    if (!result.ok) throw new Error(result.error)
+  })().catch((err) => {
+    // The round paints itself as usual when it starts.
+    console.warn('[ai-painting] could not prepare the next round:', err)
+    prefetches.delete(key)
+  })
+  prefetches.set(key, job)
+  // Only upcoming rounds are worth keeping.
+  for (const old of prefetches.keys())
+    if (prefetches.size > 3 && old !== key) prefetches.delete(old)
+}
+
 watch(
   () => props.gameState,
   (state) => {
-    if (state === 'none') cancelRun()
+    if (state === 'none') {
+      cancelRun()
+      prefetches.clear()
+    } else if (state === 'round-results' && enabled.value) {
+      prepareNextRound()
+    }
   }
 )
 
