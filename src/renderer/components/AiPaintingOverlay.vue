@@ -13,6 +13,7 @@
         <button class="btn bg-primary" @click="paintRound(true)">Try again</button>
       </div>
       <p v-else-if="status !== 'done'" class="cg-ai-painting__card cg-ai-painting__pending">
+        <span v-if="status !== 'waiting'" class="cg-ai-painting__spinner" aria-hidden="true" />
         {{ pendingMessages[status] }}
       </p>
     </div>
@@ -39,7 +40,7 @@ type Status = 'waiting' | 'capturing' | 'painting' | 'done' | 'error'
 
 const pendingMessages: Record<Status, string> = {
   waiting: 'Waiting for the round to start…',
-  capturing: 'Setting up the easel…',
+  capturing: 'Painting…',
   painting: 'Painting…',
   done: '',
   error: ''
@@ -312,9 +313,20 @@ onBeforeUnmount(chatguessrApi.onRefreshRound(() => paintRound()))
 }
 
 .cg-ai-painting__pending {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   font-size: 1.2rem;
-  color: rgba(255, 255, 255, 0.8);
-  animation: cg-ai-painting-pulse 1.6s ease-in-out infinite;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.cg-ai-painting__spinner {
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: cg-ai-painting-spin 0.8s linear infinite;
 }
 
 .cg-ai-painting__error p {
@@ -323,9 +335,9 @@ onBeforeUnmount(chatguessrApi.onRefreshRound(() => paintRound()))
   color: var(--danger);
 }
 
-@keyframes cg-ai-painting-pulse {
-  50% {
-    opacity: 0.45;
+@keyframes cg-ai-painting-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>
