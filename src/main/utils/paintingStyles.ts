@@ -210,3 +210,20 @@ export function sanitizePaintingStyles(value: unknown): PaintingStyle[] | null {
   }
   return styles
 }
+
+/**
+ * Adds default styles that came with an update to a saved style list. `knownIds` are the
+ * defaults the streamer has already been offered, so a default they deleted stays deleted; when
+ * it isn't known yet, every missing default counts as new.
+ */
+export function withNewDefaultStyles(
+  saved: PaintingStyle[],
+  knownIds: readonly string[] | undefined,
+  defaults: readonly PaintingStyle[] = DEFAULT_PAINTING_STYLES
+): PaintingStyle[] {
+  const savedIds = new Set(saved.map((style) => style.id))
+  const added = defaults.filter(
+    (style) => !savedIds.has(style.id) && !(knownIds ?? []).includes(style.id)
+  )
+  return added.length > 0 ? [...saved, ...added.map((style) => ({ ...style }))] : saved
+}

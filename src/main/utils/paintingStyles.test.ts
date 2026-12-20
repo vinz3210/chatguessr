@@ -5,7 +5,8 @@ import {
   enabledPaintingStyles,
   paintingPrompt,
   pickPaintingStyle,
-  sanitizePaintingStyles
+  sanitizePaintingStyles,
+  withNewDefaultStyles
 } from './paintingStyles'
 
 const style = (id: string, enabled = true, prompt = `${id} style`): PaintingStyle => ({
@@ -77,5 +78,24 @@ describe('sanitizePaintingStyles', () => {
         { id: 'b', label: 3, prompt: 'p' }
       ])
     ).toEqual([style('a'), { id: 'b', label: '', prompt: 'p', enabled: true }])
+  })
+})
+
+describe('withNewDefaultStyles', () => {
+  const defaults = [style('monet'), style('mosaic')]
+
+  it('adds defaults that are new to the saved list', () => {
+    const saved = [style('monet'), style('custom-1')]
+    expect(withNewDefaultStyles(saved, ['monet'], defaults).map((s) => s.id)).toEqual([
+      'monet',
+      'custom-1',
+      'mosaic'
+    ])
+  })
+
+  it('keeps deleted defaults deleted and leaves an up-to-date list alone', () => {
+    const saved = [style('custom-1')]
+    expect(withNewDefaultStyles(saved, ['monet', 'mosaic'], defaults)).toBe(saved)
+    expect(withNewDefaultStyles(saved, undefined, defaults)).toHaveLength(3)
   })
 })

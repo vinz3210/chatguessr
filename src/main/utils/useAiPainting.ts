@@ -12,7 +12,8 @@ import {
   DEFAULT_PAINTING_INSTRUCTIONS,
   DEFAULT_PAINTING_STYLES,
   pickPaintingStyle,
-  sanitizePaintingStyles
+  sanitizePaintingStyles,
+  withNewDefaultStyles
 } from './paintingStyles'
 
 // Each painting is a few hundred KB.
@@ -57,7 +58,17 @@ async function examplesShowingDefaults(): Promise<boolean[]> {
 }
 
 function loadStyleSet(): PaintingStyleSet {
-  const styles = sanitizePaintingStyles(store.get('paintingStyles')) ?? DEFAULT_PAINTING_STYLES
+  const saved = sanitizePaintingStyles(store.get('paintingStyles'))
+  let styles = DEFAULT_PAINTING_STYLES
+  if (saved) {
+    // Defaults added by an update join a saved list once; deleting one keeps it deleted.
+    styles = withNewDefaultStyles(saved, store.get('paintingKnownDefaultStyles'))
+    if (styles !== saved) store.set('paintingStyles', styles)
+    store.set(
+      'paintingKnownDefaultStyles',
+      DEFAULT_PAINTING_STYLES.map((style) => style.id)
+    )
+  }
   const instructions = store.get('paintingInstructions')
   return {
     styles,
@@ -222,6 +233,7 @@ export default function useAiPainting(getMainWindow: () => BrowserWindow | null)
   ipcMain.handle('painting-styles:reset', (): PaintingStyleSet => {
     store.delete('paintingStyles')
     store.delete('paintingInstructions')
+    store.delete('paintingKnownDefaultStyles')
     return loadStyleSet()
   })
 
