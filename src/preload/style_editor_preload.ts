@@ -19,6 +19,11 @@ export const styleEditorApi = {
     return ipcRenderer.invoke('painting-styles:save', set)
   },
 
+  /** Has a text model turn a rough idea into a style name and prompt. */
+  refineStyle(idea: { label: string; prompt: string }): Promise<RefinedStyleResult> {
+    return ipcRenderer.invoke('painting-styles:refine', idea)
+  },
+
   getDefaultInstructions(): Promise<string> {
     return ipcRenderer.invoke('painting-styles:default-instructions')
   },

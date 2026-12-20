@@ -284,3 +284,17 @@ details.card p {
     opacity: 0.45;
   }
 }
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+.dialog__card {
+  width: min(36rem, 92vw);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}

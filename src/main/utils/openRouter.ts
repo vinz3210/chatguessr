@@ -294,6 +294,43 @@ export async function paintPanorama(
   }
 }
 
+const REFINE_STYLE_PROMPT = `You write style prompts for an image model that repaints Street View photos. Each prompt is inserted into: "Repaint this Street View photo as {style}." The scene itself (road, buildings, signs, vegetation, terrain) must stay recognisable, so describe only the look: medium, technique, colours, texture, light.
+
+Turn the user's idea into one such style. Answer with JSON only, no code fence:
+{"name": "<short name shown on the painting, at most 4 words; for an artist use 'after <Surname>'>", "prompt": "<one phrase that completes the sentence, starting with 'a' or 'an', 15 to 40 words>"}
+
+Never name living artists or trademarked characters; describe their kind of look instead.`
+
+/** Pulls `{ name, prompt }` out of the model's answer, tolerating code fences or extra text. */
+export function parseRefinedStyle(text: string): { label: string; prompt: string } {
+  const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)
+  try {
+    const { name, prompt } = JSON.parse(json)
+    if (typeof prompt === 'string' && prompt.trim()) {
+      return { label: typeof name === 'string' ? name.trim() : '', prompt: prompt.trim() }
+    }
+  } catch {
+    // Fall through: use the whole answer as the prompt.
+  }
+  return { label: '', prompt: text.replace(/^["'\s]+|["'\s]+$/g, '') }
+}
+
+/** Turns a rough style idea into a name and prompt for the style editor. */
+export async function refineStylePrompt(
+  apiKey: string,
+  model: string,
+  idea: { label: string; prompt: string }
+): Promise<{ label: string; prompt: string }> {
+  const text = await complete(apiKey, model, [
+    { role: 'system', content: REFINE_STYLE_PROMPT },
+    {
+      role: 'user',
+      content: `Name: ${idea.label || '(none yet)'}\nIdea: ${idea.prompt || '(none, go by the name)'}`
+    }
+  ])
+  return parseRefinedStyle(text)
+}
+
 export function pickVisionModels(models: any[]): AiModelOption[] {
   return models
     .filter(

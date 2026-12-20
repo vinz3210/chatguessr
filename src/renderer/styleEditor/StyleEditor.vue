@@ -12,7 +12,7 @@
       </div>
       <div class="row">
         <span v-if="saveState" class="muted">{{ saveState }}</span>
-        <button class="btn" @click="addStyle()">+ Add style</button>
+        <button class="btn" @click="openNewStyle()">+ Add style</button>
         <button class="btn danger" @click="resetAll()">Reset to defaults</button>
       </div>
     </header>
@@ -54,6 +54,7 @@
             <span>Prompt (replaces {style} in the instructions below)</span>
             <textarea v-model="selected.prompt" rows="3" @input="scheduleSave()" />
           </label>
+          <p v-if="refineError" class="error small">{{ refineError }}</p>
           <div class="row">
             <button
               class="btn primary"
@@ -64,6 +65,9 @@
             </button>
             <span class="muted small">{{ testHint }}</span>
             <span class="grow" />
+            <button class="btn" :disabled="refining" @click="refineSelected()">
+              {{ refining ? 'Refining…' : '✨ Refine with AI' }}
+            </button>
             <button class="btn danger" @click="removeSelected()">Delete style</button>
           </div>
         </section>
@@ -128,6 +132,49 @@
           </div>
         </details>
       </main>
+    </div>
+
+    <div v-if="draft" class="dialog" @keydown.esc="draft = null" @click.self="draft = null">
+      <form class="dialog__card card" @submit.prevent="addDraft()">
+        <h2>New style</h2>
+        <label class="field">
+          <span>Name (shown on the painting)</span>
+          <input
+            v-model="draft.label"
+            maxlength="80"
+            placeholder="e.g. after Rembrandt"
+            autofocus
+          />
+        </label>
+        <label class="field">
+          <span>Prompt: what the painting should look like</span>
+          <textarea
+            v-model="draft.prompt"
+            rows="4"
+            placeholder="e.g. dark oil painting with dramatic light, like a Dutch master"
+          />
+        </label>
+        <p class="muted small">
+          Rough ideas are fine: "Refine with AI" turns them into a full style prompt, which you can
+          still edit.
+        </p>
+        <p v-if="refineError" class="error small">{{ refineError }}</p>
+        <div class="row">
+          <button
+            type="button"
+            class="btn"
+            :disabled="refining || (!draft.label.trim() && !draft.prompt.trim())"
+            @click="refineDraft()"
+          >
+            {{ refining ? 'Refining…' : '✨ Refine with AI' }}
+          </button>
+          <span class="grow" />
+          <button type="button" class="btn" @click="draft = null">Cancel</button>
+          <button type="submit" class="btn primary" :disabled="!draft.prompt.trim()">
+            Add style
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 </template>
@@ -208,15 +255,59 @@ function setAll(enabled: boolean) {
   scheduleSave()
 }
 
-function addStyle() {
+// "Add style" asks for the style first, with an optional AI pass over the prompt.
+const draft = ref<{ label: string; prompt: string } | null>(null)
+const refining = shallowRef(false)
+const refineError = shallowRef('')
+
+function openNewStyle() {
+  refineError.value = ''
+  draft.value = { label: '', prompt: '' }
+}
+
+async function refine(idea: { label: string; prompt: string }) {
+  refining.value = true
+  refineError.value = ''
+  try {
+    const result = await api.refineStyle({ label: idea.label, prompt: idea.prompt })
+    if (!result.ok) {
+      refineError.value = result.error
+      return null
+    }
+    return result.style
+  } finally {
+    refining.value = false
+  }
+}
+
+async function refineDraft() {
+  if (!draft.value) return
+  const style = await refine(draft.value)
+  if (!style || !draft.value) return
+  draft.value.prompt = style.prompt
+  if (!draft.value.label.trim() && style.label) draft.value.label = style.label
+}
+
+async function refineSelected() {
+  const style = selected.value
+  if (!style) return
+  const refined = await refine(style)
+  if (!refined || selected.value !== style) return
+  style.prompt = refined.prompt
+  scheduleSave()
+}
+
+function addDraft() {
+  if (!draft.value?.prompt.trim()) return
   const style: PaintingStyle = {
     id: `custom-${Date.now().toString(36)}`,
-    label: 'New style',
-    prompt: '',
+    label: draft.value.label.trim() || 'New style',
+    prompt: draft.value.prompt.trim(),
     enabled: true
   }
   styles.value = [...styles.value, style]
   selectedId.value = style.id
+  draft.value = null
   scheduleSave()
 }
 

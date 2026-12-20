@@ -5,7 +5,7 @@ import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import openPaintingStylesWindow from '../PaintingStylesWindow'
 import { store } from './store'
 import { settings } from './useSettings'
-import { describeRequestError, paintPanorama } from './openRouter'
+import { describeRequestError, paintPanorama, refineStylePrompt } from './openRouter'
 import { DEFAULT_PAINTING_EXAMPLES } from './paintingExamples'
 import { deleteTestsForExample, readTests, saveTest, stylesWithTests } from './paintingTests'
 import {
@@ -194,6 +194,28 @@ export default function useAiPainting(getMainWindow: () => BrowserWindow | null)
     }
     return loadStyleSet()
   })
+
+  ipcMain.handle(
+    'painting-styles:refine',
+    async (_event, idea: { label: string; prompt: string }): Promise<RefinedStyleResult> => {
+      const apiKey = store.get('openRouterApiKey')
+      if (!apiKey) return { ok: false, error: 'No OpenRouter API key set.' }
+      const label = String(idea?.label ?? '').slice(0, 80)
+      const prompt = String(idea?.prompt ?? '').slice(0, 2000)
+      if (!label.trim() && !prompt.trim()) {
+        return { ok: false, error: 'Type a name or an idea first.' }
+      }
+      // A text model is enough here; the AI description model is already set up.
+      const model = settings.aiDescriptionModel.trim() || 'google/gemini-3.8-flash'
+      try {
+        return { ok: true, style: await refineStylePrompt(apiKey, model, { label, prompt }) }
+      } catch (err) {
+        const error = describeRequestError(err)
+        console.error('[ai-painting] refining a style failed:', error)
+        return { ok: false, error }
+      }
+    }
+  )
 
   ipcMain.handle('painting-styles:default-instructions', () => DEFAULT_PAINTING_INSTRUCTIONS)
 

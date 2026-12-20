@@ -431,6 +431,10 @@ type SavedPaintingTest = {
   bundled: boolean
 }
 
+type RefinedStyleResult =
+  | { ok: true; style: { label: string; prompt: string } }
+  | { ok: false; error: string }
+
 type PaintingTestResult = { ok: true; test: SavedPaintingTest } | { ok: false; error: string }
 
 type PaintingResolution = '1K' | '1.5K' | '2K'

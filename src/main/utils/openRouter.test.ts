@@ -73,7 +73,9 @@ describe('describePanorama', () => {
   it('sends the first description through a second text-only formatting request', async () => {
     const post = vi.spyOn(axios, 'post')
     post
-      .mockResolvedValueOnce({ data: { choices: [{ message: { content: 'A paved road and red soil.' } }] } })
+      .mockResolvedValueOnce({
+        data: { choices: [{ message: { content: 'A paved road and red soil.' } }] }
+      })
       .mockResolvedValueOnce({
         data: { choices: [{ message: { content: '- Paved road\n- Red soil' } }] }
       })
@@ -374,5 +376,22 @@ describe('parseImageResponse', () => {
       OpenRouter.parseImageResponse({ error: { message: 'Content was flagged' } })
     ).rejects.toThrow('OpenRouter: Content was flagged')
     await expect(OpenRouter.parseImageResponse({ data: [{}] })).rejects.toThrow('empty image')
+  })
+})
+
+describe('parseRefinedStyle', () => {
+  it('reads the JSON answer, also inside a code fence', () => {
+    expect(
+      OpenRouter.parseRefinedStyle(
+        '```json\n{"name": "after Rembrandt", "prompt": "a dark oil painting"}\n```'
+      )
+    ).toEqual({ label: 'after Rembrandt', prompt: 'a dark oil painting' })
+  })
+
+  it('falls back to the whole answer as the prompt', () => {
+    expect(OpenRouter.parseRefinedStyle('"a dark oil painting"')).toEqual({
+      label: '',
+      prompt: 'a dark oil painting'
+    })
   })
 })
