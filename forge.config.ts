@@ -14,7 +14,7 @@ const config: ForgeConfig = {
     },
     icon: 'build/icon',
     // Style editor test paintings shipped with the app (see assets/painting-tests/README.md).
-    extraResource: ['assets/painting-tests'],
+    extraResource: ['assets/painting-tests', 'assets/painting-examples'],
     executableName: 'chatguessr'
   },
   makers: [

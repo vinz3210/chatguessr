@@ -11,5 +11,5 @@ Layout (same as `<userData>/painting-tests`, which the style editor writes):
 
 To refresh them: in the style editor, load the 4 default spots, reset to the default styles,
 click "Test all styles", then copy `<userData>/painting-tests` over this folder.
-Packaged builds get this folder as `resources/painting-tests` (see `extraResource` in
+The matching example pictures live in `../painting-examples`. Packaged builds get these folders in `resources/` (see `extraResource` in
 `forge.config.ts`).

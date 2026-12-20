@@ -32,10 +32,12 @@ const customMarkerPath = (index: number) => join(examplesDir(), `example-${index
 const testsDir = () => join(app.getPath('userData'), 'painting-tests')
 // Test paintings of the default styles on the default spots, shipped with the app
 // (assets/painting-tests, copied to resources/ when packaged).
-const bundledTestsDir = () =>
-  app.isPackaged
-    ? join(process.resourcesPath, 'painting-tests')
-    : join(app.getAppPath(), 'assets', 'painting-tests')
+const shippedDir = (name: string) =>
+  app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'assets', name)
+const bundledTestsDir = () => shippedDir('painting-tests')
+// The default spots' pictures, shipped so the shipped tests have something to compare against.
+const bundledExamplePath = (index: number) =>
+  join(shippedDir('painting-examples'), `example-${index + 1}.jpg`)
 
 const exists = (path: string) =>
   access(path).then(
@@ -46,9 +48,10 @@ const exists = (path: string) =>
 /** Per example: whether it shows the default spot, for which shipped test paintings apply. */
 async function examplesShowingDefaults(): Promise<boolean[]> {
   return Promise.all(
-    DEFAULT_PAINTING_EXAMPLES.map(
-      async (_example, index) =>
-        (await exists(examplePath(index))) && !(await exists(customMarkerPath(index)))
+    DEFAULT_PAINTING_EXAMPLES.map(async (_example, index) =>
+      (await exists(examplePath(index)))
+        ? !(await exists(customMarkerPath(index)))
+        : exists(bundledExamplePath(index))
     )
   )
 }
@@ -67,12 +70,12 @@ const JPEG_DATA_URL = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/
 async function readExamples(): Promise<PaintingExample[]> {
   return Promise.all(
     DEFAULT_PAINTING_EXAMPLES.map(async (example, index) => {
-      try {
-        const bytes = await readFile(examplePath(index))
-        return { label: example.label, image: `data:image/jpeg;base64,${bytes.toString('base64')}` }
-      } catch {
-        return { label: example.label, image: null }
-      }
+      // The streamer's own picture, else the shipped one of the default spot.
+      const bytes = await readFile(examplePath(index)).catch(() =>
+        readFile(bundledExamplePath(index)).catch(() => null)
+      )
+      const image = bytes ? `data:image/jpeg;base64,${bytes.toString('base64')}` : null
+      return { label: example.label, image }
     })
   )
 }
