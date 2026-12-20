@@ -53,7 +53,7 @@ const DEFAULT_STYLES: Omit<PaintingStyle, 'enabled'>[] = [
     id: 'seurat',
     label: 'after Seurat',
     prompt:
-      'a pointillist painting in the style of Georges Seurat, made entirely of small dots of pure colour'
+      'a pointillist painting in the style of Georges Seurat, built entirely from thousands of small, separate dots of pure colour, with no brush strokes or outlines'
   },
   {
     id: 'van-gogh',
@@ -72,11 +72,6 @@ const DEFAULT_STYLES: Omit<PaintingStyle, 'enabled'>[] = [
     label: 'after Dalí',
     prompt:
       'a surrealist painting in the style of Salvador Dalí, dreamlike with softly melting forms'
-  },
-  {
-    id: 'picasso',
-    label: 'after Picasso',
-    prompt: 'an analytic cubist painting in the style of Pablo Picasso, broken into angular facets'
   },
   {
     id: 'hokusai',
