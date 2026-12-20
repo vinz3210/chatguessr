@@ -116,7 +116,7 @@ export const DEFAULT_PAINTING_STYLES: PaintingStyle[] = DEFAULT_STYLES.map((styl
 /** Sent with every painting; {style} is replaced with the style's prompt. */
 export const DEFAULT_PAINTING_INSTRUCTIONS = `Repaint this Street View photo as {style}.
 
-Keep the exact same scene and framing. The road and its markings, vehicles, buildings, poles and wires, signs, vegetation, terrain and sky all stay where they are, with their colours. Do not crop or zoom. Do not add text, signatures, frames, people or objects that are not in the photo.`
+Commit fully to the style: simplify shapes, leave out photographic detail and fine texture (gravel, asphalt, leaves), and use the style's own colours and technique. Keep only the composition: the road, the main buildings and objects, the horizon and the sky stay where they are, and distinctive colours such as road markings and signs stay recognisable. Do not add text, signatures, frames or people.`
 
 /** The styles a round can be painted in: the ticked ones, or all when none is ticked. */
 export function enabledPaintingStyles(styles: readonly PaintingStyle[]): PaintingStyle[] {
