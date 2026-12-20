@@ -45,6 +45,48 @@ const DEFAULT_STYLES: Omit<PaintingStyle, 'enabled'>[] = [
     prompt: "a child's wax crayon drawing on paper, wobbly but recognisable"
   },
   {
+    id: 'cross-stitch',
+    label: 'Cross-stitch',
+    prompt:
+      'a cross-stitch embroidery, the whole scene stitched from scratch in coloured thread on visible woven fabric, every area made of small X-shaped stitches, no photographic detail or smooth gradients'
+  },
+  {
+    id: 'claymation',
+    label: 'Claymation',
+    prompt:
+      'a claymation film still, everything rebuilt from scratch as hand-sculpted plasticine models with soft rounded shapes and fingerprint marks, lit by soft studio light, no photographic detail'
+  },
+  {
+    id: 'tapestry',
+    label: 'Medieval tapestry',
+    prompt:
+      'a medieval woven tapestry like the Bayeux Tapestry, redrawn as flat stylised figures and buildings in a few earthy wool colours, coarse woven texture, no perspective depth or photographic detail'
+  },
+  {
+    id: 'blueprint',
+    label: 'Blueprint',
+    prompt:
+      'an architectural blueprint, the scene redrawn as thin white technical line drawings on deep blue paper with measurement lines and grid, no colour, shading or photographic detail'
+  },
+  {
+    id: 'propaganda-poster',
+    label: 'Soviet propaganda poster',
+    prompt:
+      'a 1930s Soviet constructivist propaganda poster, redrawn as bold flat shapes in red, black and cream with dramatic upward angles and strong diagonal composition, no photographic detail or text'
+  },
+  {
+    id: 'etch-a-sketch',
+    label: 'Etch A Sketch',
+    prompt:
+      "a drawing on a mechanical sketching toy's grey aluminium-powder screen in a red plastic frame, the whole scene drawn as one continuous thin dark grey line, no shading, fill or colour"
+  },
+  {
+    id: 'mosaic',
+    label: 'Mosaic',
+    prompt:
+      'an ancient Roman floor mosaic, the whole scene laid from scratch in small square stone and glass tiles with visible grout lines, limited earthy colours, no photographic detail or smooth gradients'
+  },
+  {
     id: 'monet',
     label: 'after Monet',
     prompt: 'an impressionist painting in the style of Claude Monet, with dabs of light and colour'
