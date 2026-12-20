@@ -13,6 +13,8 @@ const config: ForgeConfig = {
       unpack: '**/node_modules/sherpa-onnx-*/**'
     },
     icon: 'build/icon',
+    // Style editor test paintings shipped with the app (see assets/painting-tests/README.md).
+    extraResource: ['assets/painting-tests'],
     executableName: 'chatguessr'
   },
   makers: [

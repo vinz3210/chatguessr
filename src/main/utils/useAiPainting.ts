@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import openPaintingStylesWindow from '../PaintingStylesWindow'
@@ -7,6 +7,7 @@ import { store } from './store'
 import { settings } from './useSettings'
 import { describeRequestError, paintPanorama } from './openRouter'
 import { DEFAULT_PAINTING_EXAMPLES } from './paintingExamples'
+import { deleteTestsForExample, readTests, saveTest, stylesWithTests } from './paintingTests'
 import {
   DEFAULT_PAINTING_INSTRUCTIONS,
   DEFAULT_PAINTING_STYLES,
@@ -25,6 +26,32 @@ const MAX_INSTRUCTIONS_CHARS = 4000
 export const paintingsDir = () => join(app.getPath('pictures'), 'ChatGuessr Paintings')
 const examplesDir = () => join(app.getPath('userData'), 'painting-examples')
 const examplePath = (index: number) => join(examplesDir(), `example-${index + 1}.jpg`)
+// Marks an example whose picture the streamer chose, so the shipped test paintings (made from the
+// default spots) don't show for it.
+const customMarkerPath = (index: number) => join(examplesDir(), `example-${index + 1}.custom`)
+const testsDir = () => join(app.getPath('userData'), 'painting-tests')
+// Test paintings of the default styles on the default spots, shipped with the app
+// (assets/painting-tests, copied to resources/ when packaged).
+const bundledTestsDir = () =>
+  app.isPackaged
+    ? join(process.resourcesPath, 'painting-tests')
+    : join(app.getAppPath(), 'assets', 'painting-tests')
+
+const exists = (path: string) =>
+  access(path).then(
+    () => true,
+    () => false
+  )
+
+/** Per example: whether it shows the default spot, for which shipped test paintings apply. */
+async function examplesShowingDefaults(): Promise<boolean[]> {
+  return Promise.all(
+    DEFAULT_PAINTING_EXAMPLES.map(
+      async (_example, index) =>
+        (await exists(examplePath(index))) && !(await exists(customMarkerPath(index)))
+    )
+  )
+}
 
 function loadStyleSet(): PaintingStyleSet {
   const styles = sanitizePaintingStyles(store.get('paintingStyles')) ?? DEFAULT_PAINTING_STYLES
@@ -50,13 +77,17 @@ async function readExamples(): Promise<PaintingExample[]> {
   )
 }
 
-async function writeExample(index: number, image: unknown) {
+async function writeExample(index: number, image: unknown, custom: boolean) {
   const match = typeof image === 'string' ? JPEG_DATA_URL.exec(image) : null
   if (!match || !Number.isInteger(index) || !DEFAULT_PAINTING_EXAMPLES[index]) {
     throw new Error('That image could not be used.')
   }
   await mkdir(examplesDir(), { recursive: true })
   await writeFile(examplePath(index), Buffer.from(match[1], 'base64'))
+  if (custom) await writeFile(customMarkerPath(index), '')
+  else await rm(customMarkerPath(index), { force: true })
+  // Saved tests were painted from the old picture.
+  await deleteTestsForExample(testsDir(), index)
 }
 
 const EXTENSIONS: Record<string, string> = {
@@ -172,7 +203,7 @@ export default function useAiPainting(getMainWindow: () => BrowserWindow | null)
   ipcMain.handle('painting-examples:list', () => readExamples())
 
   ipcMain.handle('painting-examples:set', async (_event, index: number, image: string) => {
-    await writeExample(index, image)
+    await writeExample(index, image, true)
     return readExamples()
   })
 
@@ -208,7 +239,7 @@ export default function useAiPainting(getMainWindow: () => BrowserWindow | null)
     for (const [index, location] of DEFAULT_PAINTING_EXAMPLES.entries()) {
       const result = await captureInMainWindow(location)
       if (result.ok) {
-        await writeExample(index, result.image)
+        await writeExample(index, result.image, false)
       } else {
         errors.push(`${location.label}: ${result.error}`)
       }
@@ -221,7 +252,7 @@ export default function useAiPainting(getMainWindow: () => BrowserWindow | null)
     async (
       _event,
       index: number,
-      style: Pick<PaintingStyle, 'prompt'>,
+      style: Pick<PaintingStyle, 'id' | 'prompt'>,
       instructions: string
     ): Promise<PaintingTestResult> => {
       const problem = missingSetup()
@@ -240,13 +271,20 @@ export default function useAiPainting(getMainWindow: () => BrowserWindow | null)
           resolution(),
           typeof instructions === 'string' ? instructions : undefined
         )
-        return {
-          ok: true,
-          image: painting.image,
-          mediaType: painting.mediaType,
+        const meta = {
+          prompt: style.prompt,
+          instructions: typeof instructions === 'string' ? instructions : '',
           seconds: (Date.now() - started) / 1000,
-          cost: painting.cost
+          cost: painting.cost,
+          mediaType: painting.mediaType,
+          createdAt: new Date().toISOString()
         }
+        // Kept so the result can be looked at again later without paying for it.
+        await saveTest(testsDir(), String(style.id), index, painting.image, meta).catch((err) =>
+          console.error('[ai-painting] could not save test:', err)
+        )
+        const image = `data:${painting.mediaType};base64,${Buffer.from(painting.image).toString('base64')}`
+        return { ok: true, test: { ...meta, image, bundled: false } }
       } catch (err) {
         const error = describeRequestError(err)
         console.error('[ai-painting] test failed:', error)
@@ -254,6 +292,12 @@ export default function useAiPainting(getMainWindow: () => BrowserWindow | null)
       }
     }
   )
+
+  ipcMain.handle('painting-tests:get', async (_event, styleId: string) =>
+    readTests(testsDir(), bundledTestsDir(), String(styleId), await examplesShowingDefaults())
+  )
+
+  ipcMain.handle('painting-tests:styles', () => stylesWithTests([testsDir(), bundledTestsDir()]))
 
   ipcMain.handle('ai-painting:open-folder', async () => {
     await mkdir(paintingsDir(), { recursive: true })

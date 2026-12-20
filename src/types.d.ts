@@ -418,9 +418,20 @@ type PaintingExample = {
 
 type PaintingExampleCapture = { ok: true; image: string } | { ok: false; error: string }
 
-type PaintingTestResult =
-  | { ok: true; image: Uint8Array; mediaType: string; seconds: number; cost?: number }
-  | { ok: false; error: string }
+type SavedPaintingTest = {
+  /** Data URL of the painting. */
+  image: string
+  /** The style prompt and instructions it was painted with. */
+  prompt: string
+  instructions: string
+  seconds: number
+  cost?: number
+  createdAt: string
+  /** Shipped with the app rather than painted on this computer. */
+  bundled: boolean
+}
+
+type PaintingTestResult = { ok: true; test: SavedPaintingTest } | { ok: false; error: string }
 
 type PaintingResolution = '1K' | '1.5K' | '2K'
 

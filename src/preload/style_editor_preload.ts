@@ -40,12 +40,22 @@ export const styleEditorApi = {
     return ipcRenderer.invoke('painting-examples:capture-defaults')
   },
 
+  /** Paints one example in `style`; the result is saved for later. */
   testExample(
     index: number,
-    style: Pick<PaintingStyle, 'prompt'>,
+    style: Pick<PaintingStyle, 'id' | 'prompt'>,
     instructions: string
   ): Promise<PaintingTestResult> {
     return ipcRenderer.invoke('painting-examples:test', index, style, instructions)
+  },
+
+  /** Saved test paintings of a style, one entry per example. */
+  getSavedTests(styleId: string): Promise<(SavedPaintingTest | null)[]> {
+    return ipcRenderer.invoke('painting-tests:get', styleId)
+  },
+
+  stylesWithSavedTests(): Promise<string[]> {
+    return ipcRenderer.invoke('painting-tests:styles')
   },
 
   getSettings(): Promise<Settings> {

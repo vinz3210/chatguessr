@@ -35,7 +35,7 @@
               @change="toggle(style)"
             />
             <span class="styles__label">{{ style.label || 'Untitled style' }}</span>
-            <span v-if="resultsFor(style.id).some((result) => result?.ok)" class="dot" />
+            <span v-if="testedStyles.has(style.id)" class="dot" title="Has test paintings" />
           </li>
         </ul>
         <div class="row small">
@@ -74,10 +74,15 @@
             <h2>Examples</h2>
             <span class="muted small">Hover a painting to see the original.</span>
             <span class="grow" />
+            <button v-if="allProgress && testing" class="btn" @click="stopTestAll()">Stop</button>
+            <button class="btn" :disabled="testing || !hasExamples" @click="testAll()">
+              Test all styles
+            </button>
             <button class="btn" :disabled="capturing" @click="captureDefaults()">
               {{ capturing ? 'Loading Street View…' : 'Load the 4 default spots' }}
             </button>
           </div>
+          <p v-if="allProgress" class="muted small">{{ allProgress }}</p>
           <p v-for="problem of captureErrors" :key="problem" class="error small">{{ problem }}</p>
 
           <div class="examples__grid">
@@ -93,7 +98,7 @@
                 <div v-else class="example__empty muted">
                   No picture yet. Load the default spots or choose an image.
                 </div>
-                <div v-if="pending[index]" class="example__busy">Painting…</div>
+                <div v-if="isPending(index)" class="example__busy">Painting…</div>
               </div>
               <figcaption class="row small">
                 <strong>{{ example.label }}</strong>
@@ -128,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 const api = window.styleEditorApi
 
@@ -238,72 +243,136 @@ async function resetInstructions() {
   await save()
 }
 
-// Test runs, per style and example. Kept until the window closes.
-type TestEntry = PaintingTestResult & { url?: string }
-const results = shallowRef(new Map<string, (TestEntry | undefined)[]>())
-const pending = shallowRef<boolean[]>([])
-const testing = computed(() => pending.value.some(Boolean))
+// Test paintings, per style and example. Saved on disk by the main process, so they survive a
+// restart; the default styles also come with paintings of the default spots.
+const saved = shallowRef(new Map<string, (SavedPaintingTest | null)[]>())
+const failures = shallowRef(new Map<string, string[]>())
+const testedStyles = shallowRef(new Set<string>())
+const pendingTests = shallowRef(new Set<string>())
+const pendingKey = (styleId: string, index: number) => `${styleId}:${index}`
 
-const resultsFor = (styleId: string) => results.value.get(styleId) ?? []
+const savedFor = (styleId: string) => saved.value.get(styleId) ?? []
 const resultOf = (index: number) =>
-  selectedId.value ? resultsFor(selectedId.value)[index] : undefined
-const resultUrl = (index: number) => {
-  const result = resultOf(index)
-  return result?.ok ? result.url : undefined
-}
-const resultError = (index: number) => {
-  const result = resultOf(index)
-  return result && !result.ok ? result.error : ''
-}
+  selectedId.value ? (savedFor(selectedId.value)[index] ?? null) : null
+const resultUrl = (index: number) => resultOf(index)?.image
+const resultError = (index: number) =>
+  selectedId.value ? (failures.value.get(selectedId.value)?.[index] ?? '') : ''
+const isPending = (index: number) =>
+  !!selectedId.value && pendingTests.value.has(pendingKey(selectedId.value, index))
+const testing = computed(() => pendingTests.value.size > 0)
+
+/** Whether a saved test was painted with the style's prompt and the instructions as they are now. */
+const isCurrent = (test: SavedPaintingTest, style: PaintingStyle) =>
+  test.prompt === style.prompt && test.instructions === instructions.value
+
 const resultInfo = (index: number) => {
-  const result = resultOf(index)
-  if (!result?.ok) return ''
-  const cost = result.cost === undefined ? '' : ` · $${result.cost.toFixed(3)}`
-  return `${result.seconds.toFixed(1)}s${cost}`
+  const test = resultOf(index)
+  if (!test) return ''
+  const parts = [`${test.seconds.toFixed(1)}s`]
+  if (test.cost !== undefined) parts.push(`$${test.cost.toFixed(3)}`)
+  if (test.bundled) parts.push('shipped with the app')
+  else if (test.createdAt) parts.push(new Date(test.createdAt).toLocaleDateString())
+  if (selected.value && !isCurrent(test, selected.value)) parts.push('older prompt')
+  return parts.join(' · ')
 }
 const testHint = computed(() => {
   const count = examples.value.filter((example) => example.image).length
   return `${count} image${count === 1 ? '' : 's'}, each billed like one round`
 })
 
-function setResult(styleId: string, index: number, entry: TestEntry | undefined) {
-  const list = [...resultsFor(styleId)]
-  const old = list[index]
-  if (old?.ok && old.url) URL.revokeObjectURL(old.url)
-  list[index] = entry
-  const next = new Map(results.value)
-  next.set(styleId, list)
-  results.value = next
+function setSaved(styleId: string, index: number, test: SavedPaintingTest | null) {
+  const list = [...savedFor(styleId)]
+  list[index] = test
+  saved.value = new Map(saved.value).set(styleId, list)
+  if (test) testedStyles.value = new Set(testedStyles.value).add(styleId)
 }
 
-function setPending(index: number, value: boolean) {
-  const next = [...pending.value]
-  next[index] = value
-  pending.value = next
+function setFailure(styleId: string, index: number, error: string) {
+  const list = [...(failures.value.get(styleId) ?? [])]
+  list[index] = error
+  failures.value = new Map(failures.value).set(styleId, list)
+}
+
+function setPending(styleId: string, index: number, value: boolean) {
+  const next = new Set(pendingTests.value)
+  if (value) next.add(pendingKey(styleId, index))
+  else next.delete(pendingKey(styleId, index))
+  pendingTests.value = next
+}
+
+async function loadSaved(styleId: string, refresh = false) {
+  if (!refresh && saved.value.has(styleId)) return
+  const tests = await api.getSavedTests(styleId)
+  saved.value = new Map(saved.value).set(styleId, tests)
+}
+watch(selectedId, (id) => {
+  if (id) loadSaved(id)
+})
+api.stylesWithSavedTests().then((ids) => {
+  testedStyles.value = new Set([...testedStyles.value, ...ids])
+})
+
+async function testStyle(style: PaintingStyle) {
+  const styleId = style.id
+  const prompt = style.prompt
+  await Promise.all(
+    examples.value.map(async (example, index) => {
+      if (!example.image) return
+      setPending(styleId, index, true)
+      setFailure(styleId, index, '')
+      const result = await api.testExample(index, { id: styleId, prompt }, instructions.value)
+      if (result.ok) setSaved(styleId, index, result.test)
+      else setFailure(styleId, index, result.error)
+      setPending(styleId, index, false)
+    })
+  )
 }
 
 async function testSelected() {
   const style = selected.value
   if (!style || testing.value) return
   await save()
-  const styleId = style.id
-  const prompt = style.prompt
-  await Promise.all(
-    examples.value.map(async (example, index) => {
-      if (!example.image) return
-      setPending(index, true)
-      setResult(styleId, index, undefined)
-      const result = await api.testExample(index, { prompt }, instructions.value)
-      const entry: TestEntry = result.ok
-        ? {
-            ...result,
-            url: URL.createObjectURL(new Blob([result.image], { type: result.mediaType }))
-          }
-        : result
-      setResult(styleId, index, entry)
-      setPending(index, false)
+  await testStyle(style)
+}
+
+// "Test all": every ticked style (or every style when none is ticked) that lacks an up-to-date
+// painting of an example.
+const allProgress = shallowRef('')
+let stopAll = false
+async function testAll() {
+  if (testing.value) return
+  await save()
+  const withPrompt = styles.value.filter((style) => style.prompt.trim())
+  const ticked = withPrompt.filter((style) => style.enabled)
+  const candidates = ticked.length > 0 ? ticked : withPrompt
+  const pictures = examples.value.filter((example) => example.image).length
+  await Promise.all(candidates.map((style) => loadSaved(style.id)))
+  const todo = candidates.filter((style) =>
+    examples.value.some((example, index) => {
+      if (!example.image) return false
+      const test = savedFor(style.id)[index]
+      return !test || !isCurrent(test, style)
     })
   )
+  if (todo.length === 0) {
+    allProgress.value = 'Every style already has up-to-date paintings.'
+    return
+  }
+  const images = todo.length * pictures
+  const question = `Paint ${todo.length} styles on ${pictures} examples (${images} images)? Each image is billed like one round.`
+  if (!confirm(question)) return
+  stopAll = false
+  for (const [number, style] of todo.entries()) {
+    if (stopAll) break
+    selectedId.value = style.id
+    allProgress.value = `Style ${number + 1} of ${todo.length}: ${style.label}`
+    await testStyle(style)
+  }
+  allProgress.value = stopAll ? 'Stopped.' : `Done: painted ${todo.length} styles.`
+}
+const stopTestAll = () => {
+  stopAll = true
+  allProgress.value = 'Stopping after this style…'
 }
 
 const capturing = shallowRef(false)
@@ -315,11 +384,18 @@ async function captureDefaults() {
     const { examples: next, errors } = await api.captureDefaultExamples()
     examples.value = next
     captureErrors.value = errors
+    await reloadAllSaved()
   } catch (err) {
     captureErrors.value = [err instanceof Error ? err.message : String(err)]
   } finally {
     capturing.value = false
   }
+}
+
+async function reloadAllSaved() {
+  const ids = [...saved.value.keys()]
+  saved.value = new Map()
+  await Promise.all(ids.map((id) => loadSaved(id, true)))
 }
 
 async function chooseImage(index: number, event: Event) {
@@ -336,16 +412,10 @@ async function chooseImage(index: number, event: Event) {
     canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     bitmap.close()
     examples.value = await api.setExample(index, canvas.toDataURL('image/jpeg', 0.9))
-    // Old test results were made from the previous picture.
-    for (const styleId of results.value.keys()) setResult(styleId, index, undefined)
+    // Saved tests were painted from the previous picture; main has dropped them.
+    await reloadAllSaved()
   } catch (err) {
     captureErrors.value = [err instanceof Error ? err.message : String(err)]
   }
 }
-
-onBeforeUnmount(() => {
-  for (const list of results.value.values()) {
-    for (const result of list) if (result?.ok && result.url) URL.revokeObjectURL(result.url)
-  }
-})
 </script>
