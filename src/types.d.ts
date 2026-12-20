@@ -387,6 +387,78 @@ type AiModelOption = {
   name: string
 }
 
+type PaintingStyle = {
+  id: string
+  /** Shown on the painting, e.g. "Watercolor" or "after Vermeer". */
+  label: string
+  /** Replaces {style} in the painting instructions. */
+  prompt: string
+  /** Rounds pick from the enabled styles. */
+  enabled: boolean
+}
+
+type PaintingStyleSet = {
+  styles: PaintingStyle[]
+  /** The prompt sent with every painting; {style} is replaced with the style's prompt. */
+  instructions: string
+}
+
+type PaintingExampleLocation = {
+  label: string
+  panoId: string
+  heading: number
+  pitch: number
+}
+
+type PaintingExample = {
+  label: string
+  /** JPEG data URL, or null until it has been captured or chosen. */
+  image: string | null
+}
+
+type PaintingExampleCapture = { ok: true; image: string } | { ok: false; error: string }
+
+type SavedPaintingTest = {
+  /** Data URL of the painting. */
+  image: string
+  /** The style prompt and instructions it was painted with. */
+  prompt: string
+  instructions: string
+  seconds: number
+  cost?: number
+  createdAt: string
+  /** Shipped with the app rather than painted on this computer. */
+  bundled: boolean
+}
+
+type RefinedStyleResult =
+  | { ok: true; style: { label: string; prompt: string } }
+  | { ok: false; error: string }
+
+type PaintingTestResult = { ok: true; test: SavedPaintingTest } | { ok: false; error: string }
+
+type PaintingResolution = '1K' | '1.5K' | '2K'
+
+type AiPainting = {
+  /** The encoded image, e.g. JPEG bytes. */
+  image: Uint8Array
+  mediaType: string
+  styleId: string
+  styleLabel: string
+  model: string
+  /** USD, when OpenRouter reports it. */
+  cost?: number
+}
+
+type AiPaintingRequest = {
+  /** JPEG data URL of what the Street View showed. */
+  image: string
+  /** The round the image was captured in; the painting is cached under it. */
+  location: LatLng
+}
+
+type AiPaintingResult = { ok: true; painting: AiPainting } | { ok: false; error: string }
+
 type TtsStatus = {
   modelReady: boolean
   /** Bytes so far while the voice model is downloading. */

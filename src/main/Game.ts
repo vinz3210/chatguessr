@@ -627,6 +627,9 @@ export default class Game {
     if (this.#settings.aiDescriptionMode) {
       parts.push('AI description 🤖')
     }
+    if (this.#settings.aiPaintingMode) {
+      parts.push('AI painting 🎨')
+    }
     if (this.#settings.peepholeModeEnabled) {
       parts.push(`Peephole (${this.#settings.peepholeSize}) — !peephole`)
     }
