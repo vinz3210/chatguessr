@@ -88,8 +88,6 @@ const log = (message: string) => console.info(`[ai-painting] ${message}`)
 
 let runId = 0
 let paintedKey: string | null = null
-// Paintings of upcoming rounds, started on the results screen; settled once main has cached them.
-const prefetches = new Map<string, Promise<void>>()
 // The painting stays decoded so it can be drawn again when GeoGuessr recreates the panorama.
 let bitmap: ImageBitmap | null = null
 
@@ -134,12 +132,19 @@ function fail(message: string) {
   status.value = 'error'
 }
 
+/**
+ * Paints the game's current round. The picture comes from a hidden Street View of the round's
+ * spot, so this also works on the results screen: the game already knows the next round there,
+ * and that round then starts with its painting ready. If the hidden Street View fails, the round
+ * is captured from the screen once it is shown.
+ */
 async function paintRound(force = false) {
   if (!enabled.value) return
   const location = await chatguessrApi.getCurrentLocation().catch(() => null)
-  if (!location || !enabled.value || props.gameState !== 'in-round') return
+  if (!location || !enabled.value || props.gameState === 'none') return
 
   // Round events fire repeatedly (e.g. on every frame load); only start once per location.
+  // After the last round the game's location stays on the round just played.
   const key = `${location.lat},${location.lng}`
   if (!force && key === paintedKey) return
   paintedKey = key
@@ -153,47 +158,50 @@ async function paintRound(force = false) {
 
   try {
     const round = { lat: location.lat, lng: location.lng }
-    const prefetch = force ? undefined : prefetches.get(key)
-    if (prefetch) {
-      // Painted on the results screen and possibly still on its way.
-      status.value = 'painting'
-      const waitStarted = performance.now()
-      await prefetch
-      if (isCancelled()) return
-      const waited = (performance.now() - waitStarted) / 1000
-      log(`round started; waited ${waited.toFixed(1)}s for the prepared painting`)
-    }
     const cached = force ? null : await chatguessrApi.getCachedAiPainting(round)
     if (isCancelled()) return
     if (cached) return await show(cached, run)
-    log(prefetch ? 'prepared painting failed; painting the round now' : 'painting the round now')
-    const freshStarted = performance.now()
 
-    const capture = await captureRoundPanorama({
-      streetView: props.getStreetView,
-      location,
-      isCancelled,
-      maxWidth: CAPTURE_MAX_WIDTH
-    })
-    if (!capture || isCancelled()) return
+    const started = performance.now()
+    const elapsed = () => `${((performance.now() - started) / 1000).toFixed(1)}s`
+    log(props.gameState === 'in-round' ? 'painting the round' : 'painting the next round early')
 
-    // A round can end while its panorama is still loading. Then the capture may show the next
-    // round, so start over for whatever round is on now.
-    const now = await chatguessrApi.getCurrentLocation().catch(() => null)
+    let image: string | null = null
+    try {
+      image = await captureStreetViewSpot(location)
+      log(`captured in the background after ${elapsed()}`)
+    } catch (err) {
+      console.warn('[ai-painting] background capture failed, using the screen instead:', err)
+    }
     if (isCancelled()) return
-    if (!now || `${now.lat},${now.lng}` !== key) {
-      paintedKey = null
-      return paintRound()
+    if (!image) {
+      // The on-screen panorama is only this round's while the round is on.
+      await until(() => props.gameState === 'in-round' || isCancelled())
+      if (isCancelled()) return
+      const capture = await captureRoundPanorama({
+        streetView: props.getStreetView,
+        location,
+        isCancelled,
+        maxWidth: CAPTURE_MAX_WIDTH
+      })
+      if (!capture || isCancelled()) return
+      // A round can end while its panorama is still loading. Then the capture may show the next
+      // round, so start over for whatever round is on now.
+      const now = await chatguessrApi.getCurrentLocation().catch(() => null)
+      if (isCancelled()) return
+      if (!now || `${now.lat},${now.lng}` !== key) {
+        paintedKey = null
+        return paintRound()
+      }
+      log(`captured from the screen after ${elapsed()}`)
+      image = capture.image
     }
 
     status.value = 'painting'
-    const result = await chatguessrApi.paintPanorama(
-      { image: capture.image, location: round },
-      force
-    )
+    const result = await chatguessrApi.paintPanorama({ image, location: round }, force)
     if (isCancelled()) return
     if (result.ok) {
-      log(`round painted after ${((performance.now() - freshStarted) / 1000).toFixed(1)}s`)
+      log(`painted after ${elapsed()} (${result.painting.styleLabel})`)
       await show(result.painting, run)
     } else {
       fail(result.error)
@@ -201,6 +209,11 @@ async function paintRound(force = false) {
   } catch (err) {
     if (!isCancelled()) fail(err instanceof Error ? err.message : String(err))
   }
+}
+
+/** Resolves once `condition` holds, checking twice a second. */
+async function until(condition: () => boolean) {
+  while (!condition()) await new Promise((resolve) => setTimeout(resolve, 500))
 }
 
 watch(
@@ -226,49 +239,12 @@ watch(
     if (active) paintRound()
   }
 )
-/**
- * On the results screen the game already knows the next round, so paint it now in a hidden
- * Street View; the round then starts with its painting ready instead of waiting for it.
- */
-async function prepareNextRound() {
-  const next = await chatguessrApi.getCurrentLocation().catch(() => null)
-  if (!next || !enabled.value) return
-  const key = `${next.lat},${next.lng}`
-  // After the last round the game's location stays on the round just played.
-  if (key === paintedKey) return log('no next round to prepare')
-  if (prefetches.has(key)) return
-  const round = { lat: next.lat, lng: next.lng }
-
-  const started = performance.now()
-  const elapsed = () => `${((performance.now() - started) / 1000).toFixed(1)}s`
-  log('preparing the next round')
-  const job = (async () => {
-    if (await chatguessrApi.getCachedAiPainting(round)) return
-    const image = await captureStreetViewSpot(next)
-    log(`next round captured after ${elapsed()}`)
-    const result = await chatguessrApi.paintPanorama({ image, location: round })
-    if (!result.ok) throw new Error(result.error)
-    log(`next round painted after ${elapsed()} (${result.painting.styleLabel})`)
-  })().catch((err) => {
-    // The round paints itself as usual when it starts.
-    console.warn(`[ai-painting] could not prepare the next round (after ${elapsed()}):`, err)
-    prefetches.delete(key)
-  })
-  prefetches.set(key, job)
-  // Only upcoming rounds are worth keeping.
-  for (const old of prefetches.keys())
-    if (prefetches.size > 3 && old !== key) prefetches.delete(old)
-}
-
 watch(
   () => props.gameState,
   (state) => {
-    if (state === 'none') {
-      cancelRun()
-      prefetches.clear()
-    } else if (state === 'round-results' && enabled.value) {
-      prepareNextRound()
-    }
+    if (state === 'none') cancelRun()
+    // The game knows the next round on the results screen; get its painting going.
+    else if (state === 'round-results') paintRound()
   }
 )
 
