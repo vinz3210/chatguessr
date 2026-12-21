@@ -613,11 +613,17 @@ onBeforeUnmount(
 
 onBeforeUnmount(
   chatguessrApi.onRoundStarted(async(_modeHelp, _scoringMode) => {
+    modeHelp.value = _modeHelp
+    scoringMode.value = _scoringMode ?? 'off'
+    // 'round-started' comes from "did-frame-finish-load", which also fires on the round results
+    // screen once the game already knows the next round (e.g. when the map type changes, or when
+    // AI Painting Mode loads the next round's Street View in the background). Switching to
+    // 'in-round' there would start the next round's timer and hide the round's results. The next
+    // round starts with 'next-round' instead.
+    if (gameState.value === 'round-results') return
     gameState.value = 'in-round'
     centerPeephole()
     window.ppController?.reshuffleTileReveal()
-    modeHelp.value = _modeHelp
-    scoringMode.value = _scoringMode ?? 'off'
     }
   )
 )

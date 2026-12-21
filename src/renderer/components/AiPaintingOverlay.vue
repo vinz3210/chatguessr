@@ -64,12 +64,12 @@ watch(
   }
 )
 
-// Hide the panorama with CSS from the first frame, as AI Description Mode does.
+// Hide the panorama with CSS from the first frame. The compass stays: the painting keeps the
+// view direction, so it still points the right way.
 const panoramaHider = useStyleTag(
   `
   [data-qa="panorama"] { isolation: isolate; }
   [data-qa="panorama"] > :not(.cg-ai-painting) { opacity: 0 !important; pointer-events: none !important; }
-  [data-qa="compass"], [class^="panorama-compass_"] { display: none !important; }
   `,
   { id: 'cg-ai-painting-hider', manual: true }
 )
