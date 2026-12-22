@@ -309,7 +309,10 @@ Commit fully to the style: simplify shapes, leave out photographic detail and fi
   // Mean brightness differences (0-255) between two samples.
   const STEADY_DIFFERENCE = 1.5
   const STALE_DIFFERENCE = 4
+  const SWITCH_DIFFERENCE = 20
   const STEADY_MS = 900
+  // Tiles that trickle in on a slow connection: this long after the first look is sharp enough.
+  const MAX_SHARPEN_MS = 5000
   const NUDGE_EVERY_MS = 450
   const STALE_TIMEOUT_MS = 12_000
   const CAPTURE_TIMEOUT_MS = 30_000
@@ -364,6 +367,7 @@ Commit fully to the style: simplify shapes, leave out photographic detail and fi
       let frame = 0
       let latest = null
       let steadySince = 0
+      let shownSince = 0
       let copy = null
       let staleSince = 0
       let nudgedAt = 0
@@ -402,6 +406,8 @@ Commit fully to the style: simplify shapes, leave out photographic detail and fi
           if (now - staleSince < STALE_TIMEOUT_MS) return
         }
         if (!latest || difference(sample, latest) > STEADY_DIFFERENCE) steadySince = now
+        // A big jump is another panorama, not a sharper one.
+        if (!latest || difference(sample, latest) > SWITCH_DIFFERENCE) shownSince = now
         latest = sample
 
         const scale = Math.min(1, MAX_CAPTURE_WIDTH / canvas.width)
@@ -411,7 +417,7 @@ Commit fully to the style: simplify shapes, leave out photographic detail and fi
           copy = context2d(width, height)
         }
         copy.drawImage(canvas, 0, 0, width, height)
-        if (now - steadySince < STEADY_MS) return
+        if (now - steadySince < STEADY_MS && now - shownSince < MAX_SHARPEN_MS) return
         previousSample = sample
         finish(resolve, copy.canvas)
       }
