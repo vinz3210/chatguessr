@@ -366,6 +366,7 @@ Commit fully to the style: simplify shapes, leave out photographic detail and fi
       const started = performance.now()
       let frame = 0
       let latest = null
+      const latestByWidth = new Map()
       let steadySince = 0
       let shownSince = 0
       let copy = null
@@ -405,7 +406,10 @@ Commit fully to the style: simplify shapes, leave out photographic detail and fi
           // Two rounds that really look alike are accepted in the end.
           if (now - staleSince < STALE_TIMEOUT_MS) return
         }
-        if (!latest || difference(sample, latest) > STEADY_DIFFERENCE) steadySince = now
+        // Resizing the box shifts fine detail a little, so only pictures of one size are compared.
+        const before = latestByWidth.get(canvas.width) ?? latest
+        if (!before || difference(sample, before) > STEADY_DIFFERENCE) steadySince = now
+        latestByWidth.set(canvas.width, sample)
         // A big jump is another panorama, not a sharper one.
         if (!latest || difference(sample, latest) > SWITCH_DIFFERENCE) shownSince = now
         latest = sample
